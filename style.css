@@ -6,7 +6,7 @@
    11 Hall of Fame  12 Admin  13 Modals/dialogs  14 Responsive
    NOTE: the performance guard below is intentional (no continuous CSS motion).
    ========================================================================== */
-:root{--gvg-css-version:'48.4'}
+:root{--gvg-css-version:'49.1'}
 
 /* 0. Performance guard: no continuous CSS animation / filters / blur anywhere.
       Short motion is driven from script.js (Web Animations API). */
@@ -1434,3 +1434,38 @@ h3,.hub-name,.ranking-view-head h4,.app-dialog-title,.moderator-guild-name{text-
 .inst-more summary{cursor:pointer;color:var(--gold-200);font:800 12px/1.2 var(--f-body);letter-spacing:.1em;text-transform:uppercase}
 .inst-more .inst-steps{margin:12px 0 2px}
 .inst-steps li>span{min-width:0;flex:1}
+
+
+/* ==========================================================================
+   v49.0  ACCEPT CHALLENGE flow (room id / password, accept page, optional UID + logo at registration)
+   ========================================================================== */
+.opt-tag{display:inline-block;margin-left:6px;padding:1px 7px;border:1px solid var(--line-gold);border-radius:var(--r-xs);color:var(--gold-200);font:800 9.5px/1.6 var(--f-body);letter-spacing:.12em;vertical-align:middle}
+.room-box{margin-top:16px;padding:14px;border:1px solid var(--line-gold);border-radius:var(--r-md);background:var(--gold-grad-soft)}
+.room-title{margin-bottom:10px;color:var(--gold-200);font:800 12px/1.2 var(--f-body);letter-spacing:.14em}
+.ch-room,.acc-room{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.ch-room>div,.acc-room>div{min-width:0;padding:10px 12px;border:1px solid var(--line-gold);border-radius:var(--r-sm);background:rgba(233,196,106,.08)}
+.ch-room small,.acc-room small{display:block;color:var(--text-3);font:800 10px/1.2 var(--f-body);letter-spacing:.12em}
+.ch-room b,.acc-room b{display:block;margin-top:5px;color:var(--gold-100);font:800 18px/1.25 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.05em;word-break:break-all;user-select:all;-webkit-user-select:all}
+.acc-room button{margin-top:8px}
+.ch-actions .ch-accept-btn{margin-left:0}
+.ch-note-ok{color:var(--ok)}
+.acc-code{margin:2px 0 4px;color:var(--text-3);font:800 11px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.1em;word-break:break-all}
+.acc-banner{margin:12px 0;padding:14px;border:1px solid var(--line-2);border-radius:var(--r-md);background:rgba(255,255,255,.04)}
+.acc-banner b{display:block;font:900 15px/1.3 var(--f-body);letter-spacing:.08em}
+.acc-banner span{display:block;margin-top:5px;color:var(--text-2);font-size:13px;line-height:1.55}
+.acc-banner.is-open{border-color:var(--line-red);background:rgba(227,25,60,.1)}
+.acc-banner.is-ok{border-color:var(--ok-line);background:var(--ok-bg)}
+.acc-banner.is-ok b{color:var(--ok)}
+.acc-banner.is-warn{border-color:var(--warn-line);background:var(--warn-bg)}
+.acc-banner.is-bad{border-color:var(--bad-line);background:var(--bad-bg)}
+.acc-contact{margin-top:14px;padding:12px;border:1px solid var(--line-2);border-radius:var(--r-md);background:rgba(255,255,255,.03)}
+.acc-contact small{display:block;color:var(--text-3);font:800 10px/1.2 var(--f-body);letter-spacing:.12em}
+.acc-contact b{display:block;margin:5px 0 10px;font-size:16px;letter-spacing:.04em}
+.acc-contact .hint{margin-top:8px}
+@media (max-width:420px){.ch-room,.acc-room{grid-template-columns:1fr}}
+
+
+/* v49.1 small WhatsApp icon: this guild's leader is in the GVG WhatsApp group */
+.wa-in{display:inline-flex;align-items:center;vertical-align:middle;margin-left:6px;color:#25d366;line-height:1}
+.wa-in .wa-ico{width:14px;height:14px;flex:0 0 14px}
+.ch-side strong .wa-in,.rk-name .wa-in{position:relative;top:-1px}
