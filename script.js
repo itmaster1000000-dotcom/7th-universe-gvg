@@ -1,4 +1,4 @@
-window.__GVG_SCRIPT_VERSION='50.0';
+window.__GVG_SCRIPT_VERSION='51.0';
 /*
   7TH UNIVERSE GVG — FINAL FRONTEND
   Uses two isolated Supabase Auth clients so the Admin browser session
@@ -15,14 +15,95 @@ const ALLOWED_WEAPONS = ['Desert', 'M1887', 'M1887X', 'M1014', 'Woodpecker'];
 const ALLOWED_SKILLS = ['DJ Alok', 'Tatsuya', 'Koda'];
 
 const { createClient } = window.supabase;
+/* ---------------------------------------------------------------------------
+   v51 — Supabase behind a blocked network.
+   Some ISPs block *.supabase.co while the website itself (workers.dev) still opens. The website then talks to Supabase
+   through the Cloudflare Worker "gvg-api" (supabase-proxy-worker.js). Normal networks keep using Supabase directly and
+   never touch the Worker. The choice is remembered for 6 hours; if Supabase suddenly becomes unreachable the website
+   re-checks and switches by itself. Leave SB_PROXY_URL empty to switch this feature off.
+   --------------------------------------------------------------------------- */
+const SB_PROXY_URL = 'https://gvg-api.itmaster-1000000.workers.dev';
+const SB_ROUTE_KEY = 'gvg_sb_route_v1';
+let sbRoute = 'direct';
+function sbCachedRoute(){
+  try{const o=JSON.parse(localStorage.getItem(SB_ROUTE_KEY)||'null');if(o&&(o.r==='direct'||o.r==='proxy')&&Date.now()-Number(o.t)<6*3600*1000)return o.r;}catch{}
+  return '';
+}
+function sbSetRoute(route){
+  sbRoute=route;
+  try{localStorage.setItem(SB_ROUTE_KEY,JSON.stringify({r:route,t:Date.now()}));}catch{}
+  if(route==='proxy')sbProxifyAll();
+}
+// true = this network can reach Supabase directly (any HTTP answer counts, even an error page)
+async function sbProbeDirect(){
+  try{
+    const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),4500);
+    await fetch(SUPABASE_URL+'/auth/v1/health',{mode:'no-cors',cache:'no-store',signal:ctl.signal});
+    clearTimeout(timer);return true;
+  }catch{return false;}
+}
+function sbToProxy(input){
+  const url=typeof input==='string'?input:(input instanceof URL?input.href:(input&&input.url)||'');
+  if(!url.startsWith(SUPABASE_URL))return input;
+  const next=SB_PROXY_URL+url.slice(SUPABASE_URL.length);
+  return(typeof input==='string'||input instanceof URL)?next:new Request(next,input);
+}
+let sbRouteReady=null;
+if(SB_PROXY_URL){
+  const cached=sbCachedRoute();
+  if(cached){sbRoute=cached;}
+  else{sbRouteReady=(async()=>{const ok=await sbProbeDirect();sbSetRoute(ok?'direct':'proxy');})().catch(()=>{});}
+}
+async function sbFetch(input,init){
+  if(!SB_PROXY_URL)return fetch(input,init);
+  if(sbRouteReady){try{await sbRouteReady;}catch{}}
+  if(sbRoute==='proxy')return fetch(sbToProxy(input),init);
+  try{return await fetch(input,init);}
+  catch(error){
+    if(!(error instanceof TypeError)||(init&&init.signal&&init.signal.aborted))throw error;
+    if(await sbProbeDirect())throw error;           // Supabase is reachable: this was a different problem
+    sbSetRoute('proxy');
+    return fetch(sbToProxy(input),init);
+  }
+}
+// logos and proof screenshots are public files on supabase.co: while the proxy is used they are loaded through it
+const SB_FILE_PREFIX=SUPABASE_URL+'/storage/';
+function sbProxyFile(u){return(sbRoute==='proxy'&&SB_PROXY_URL&&typeof u==='string'&&u.startsWith(SB_FILE_PREFIX))?SB_PROXY_URL+u.slice(SUPABASE_URL.length):u;}
+function sbFixElement(el){
+  if(!el||el.nodeType!==1)return;
+  if(el.tagName==='IMG'){const v=el.getAttribute('src');if(v&&v.startsWith(SB_FILE_PREFIX))el.setAttribute('src',sbProxyFile(v));}
+  const st=el.getAttribute&&el.getAttribute('style');
+  if(st&&st.includes(SB_FILE_PREFIX))el.setAttribute('style',st.split(SB_FILE_PREFIX).join(SB_PROXY_URL+'/storage/'));
+}
+function sbProxifyAll(){
+  if(sbRoute!=='proxy'||typeof document==='undefined')return;
+  document.querySelectorAll('img, [style*="/storage/"]').forEach(sbFixElement);
+}
+if(SB_PROXY_URL&&typeof document!=='undefined'){
+  try{
+    const desc=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
+    if(desc&&desc.set)Object.defineProperty(HTMLImageElement.prototype,'src',{configurable:true,enumerable:desc.enumerable,get:desc.get,set(v){desc.set.call(this,sbProxyFile(v));}});
+    new MutationObserver(list=>{
+      if(sbRoute!=='proxy')return;
+      for(const m of list){
+        if(m.type==='attributes'){sbFixElement(m.target);continue;}
+        m.addedNodes.forEach(n=>{if(n.nodeType!==1)return;sbFixElement(n);n.querySelectorAll&&n.querySelectorAll('img, [style*="/storage/"]').forEach(sbFixElement);});
+      }
+    }).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['src','style']});
+  }catch{}
+}
+
 const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: { storageKey: '7th-universe-guild-session-v2', autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
+  auth: { storageKey: '7th-universe-guild-session-v2', autoRefreshToken: true, persistSession: true, detectSessionInUrl: true },
+  global: { fetch: sbFetch }
 });
 const adminDb = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: { storageKey: '7th-universe-admin-session-v2', autoRefreshToken: true, persistSession: true, detectSessionInUrl: false }
+  auth: { storageKey: '7th-universe-admin-session-v2', autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+  global: { fetch: sbFetch }
 });
 const moderatorDb = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: { storageKey: '7th-universe-moderator-session-v1', autoRefreshToken: true, persistSession: true, detectSessionInUrl: false }
+  auth: { storageKey: '7th-universe-moderator-session-v1', autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+  global: { fetch: sbFetch }
 });
 
 /* ---------------------------------------------------------------------------
