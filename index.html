@@ -4,7 +4,7 @@
   <script src="gvg-net-guard.js?v=2"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#050204" />
+  <meta name="theme-color" content="#090b12" />
   <meta name="color-scheme" content="dark" />
   <meta name="description" content="7TH UNIVERSE Guild VS Guild — Challenges, verified results and weekly rankings." />
   <link rel="canonical" href="https://7th-universe-gvg.itmaster-1000000.workers.dev/" />
@@ -38,11 +38,11 @@
     #gvg-splash .sp-bar{position:relative;width:min(46vw,170px);height:3px;margin-top:10px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
     #gvg-splash .sp-bar i{display:block;width:38%;height:100%;border-radius:3px;background:linear-gradient(90deg,#ff6b81,#fff)}
   </style>
-  <title>7TH UNIVERSE • GUILD VS GUILD</title>
+  <title>7TH UNIVERSE GVG | Competitive Guild Arena</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Cinzel:wght@700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=51.0-proxy" />
+  <link rel="stylesheet" href="./style.css?v=52.0" />
 </head>
 <body>
   <div id="gvg-splash" role="presentation" aria-hidden="true">
@@ -114,7 +114,28 @@
 
   <main>
     <section id="public-landing">
-      <div id="public-view" class="landing-wrap">
+      <div class="landing-stage">
+        <section class="landing-showcase" aria-label="7TH UNIVERSE GVG introduction">
+          <div class="hero-eyebrow"><span class="hero-live-dot" aria-hidden="true"></span> COMPETITIVE GUILD ARENA</div>
+          <h1 class="hero-title">YOUR GUILD.<br><span>YOUR LEGACY.</span></h1>
+          <p class="hero-lead">A dedicated home for Free Fire guild competition. Challenge rival guilds, submit match results, climb the rankings and earn your place in the Hall of Fame.</p>
+          <div class="hero-actions">
+            <button id="hero-register" class="btn btn-primary" type="button">CREATE GUILD ACCOUNT <span aria-hidden="true">&#8594;</span></button>
+            <button id="hero-guest" class="btn btn-ghost" type="button">EXPLORE AS GUEST</button>
+          </div>
+          <div class="hero-proof-grid" aria-label="Platform highlights">
+            <div class="hero-proof hero-proof-primary"><strong>10K<span>+</span></strong><span>REGISTERED GUILDS</span><small>Community scale</small></div>
+            <div class="hero-proof"><strong>03</strong><span>LEADERBOARDS</span><small>Weekly &amp; all-time</small></div>
+            <div class="hero-proof"><strong>PKT</strong><span>TIME STANDARD</span><small>Pakistan time zone</small></div>
+          </div>
+          <div class="hero-feature-row">
+            <span><i aria-hidden="true">&#10003;</i> Live challenges</span>
+            <span><i aria-hidden="true">&#10003;</i> Reviewed results</span>
+            <span><i aria-hidden="true">&#10003;</i> Hall of Fame</span>
+          </div>
+          <div class="hero-bottom-note"><span class="hero-crest" aria-hidden="true">&#9876;</span><span><b>BUILT FOR GUILD LEADERS</b><small>Fair play. Verified records. Competitive respect.</small></span></div>
+        </section>
+        <div id="public-view" class="landing-wrap">
         <div class="card login-card">
           <div class="login-brand"><img src="7th-universe-gvg-logo.webp" alt="7TH UNIVERSE logo" /><div><strong>7TH UNIVERSE</strong><span>GUILD VS GUILD • LEADER ARENA</span></div></div>
           <div class="login-head"><div class="kicker">Leader Access</div><h1 class="title">LEADER LOGIN</h1><p>Guild leaders enter their existing account email and password to access the live GVG arena.</p></div>
@@ -160,6 +181,7 @@
             <div class="hint hint-center">Check your inbox and spam folder. The code expires after 1 hour. If the code is wrong, your guild is not registered.</div>
           </form>
         </div>
+      </div>
       </div>
     </section>
 
@@ -346,12 +368,17 @@
               <span>COMMUNITY GUILD DIRECTORY</span>
               <span>UPDATED FROM SUPABASE</span>
             </div>
+            <div class="directory-toolbar">
+              <div class="search-bar"><input id="registered-guild-search" type="search" placeholder="Search guild name or status..." autocomplete="off" aria-label="Search registered guilds" /><span class="search-icon" aria-hidden="true">&#8981;</span></div>
+              <div class="directory-result-note" id="registered-guild-result-note">Loading guild directory...</div>
+            </div>
             <div class="admin-table-shell registered-guild-shell">
               <table class="rank-table registered-guild-table">
                 <thead><tr><th>#</th><th>Guild</th><th>Leaders</th><th>Status</th></tr></thead>
                 <tbody id="registered-guild-list"><tr><td colspan="4">Loading registered guilds...</td></tr></tbody>
               </table>
             </div>
+            <div id="registered-guild-pagination" class="directory-pagination" aria-label="Registered guild pages"></div>
           </div>
         </div>
 
@@ -359,8 +386,12 @@
           <div id="guild-view-all">
           <div class="card" style="margin-top:14px">
             <div class="panel-head"><div><div class="kicker">Community Profiles</div><h3>ALL GUILD PROFILES</h3><div class="subtle">Tap any guild to view its record, trophies and unlocked achievements.</div></div><span id="public-profile-count" class="badge badge-green">LOADING</span></div>
-            <div class="search-bar"><input id="public-guild-profile-search" type="search" placeholder="Search guild name or Guild UID..." autocomplete="off" /><span class="search-icon">⌕</span></div>
+            <div class="directory-toolbar">
+              <div class="search-bar"><input id="public-guild-profile-search" type="search" placeholder="Search guild name or Guild UID..." autocomplete="off" aria-label="Search guild profiles" /><span class="search-icon">&#8981;</span></div>
+              <div class="directory-result-note" id="public-profile-result-note">Browse approved guild profiles</div>
+            </div>
             <div id="public-guild-profile-grid" class="guild-profile-grid" style="margin-top:12px"><div class="empty">Loading guild profiles...</div></div>
+            <div id="public-profile-pagination" class="directory-pagination" aria-label="Guild profile pages"></div>
           </div>
         
           </div>
@@ -542,7 +573,7 @@
           <div class="admin-head"><div class="admin-head-main"><button id="admin-menu-btn" class="menu-btn" type="button" aria-label="Open admin menu" aria-expanded="false" aria-controls="admin-drawer"><span class="mb-bar"></span><span class="mb-bar"></span><span class="mb-bar"></span></button><div><div class="kicker">7TH UNIVERSE • ADMIN</div><h2 class="title">CONTROL CENTER</h2><div id="admin-session-label" class="desc">Authenticated admin</div></div></div><button id="admin-logout" class="btn btn-red btn-small" type="button">ADMIN LOGOUT</button></div>
           <div class="admin-tabs" role="tablist" aria-label="Admin sections"><button class="admin-tab active" type="button" data-admin-section="guilds" aria-selected="true">GUILDS</button><button id="admin-name-change-tab" class="admin-tab" type="button" data-admin-section="name-changes" aria-selected="false">NAME CHANGE REQUESTS</button><button class="admin-tab" type="button" data-admin-section="results" aria-selected="false">RESULTS REVIEW</button><button class="admin-tab" type="button" data-admin-section="ban" aria-selected="false">BAN GUILD</button><button class="admin-tab" type="button" data-admin-section="trophies" aria-selected="false">HALL OF FAME</button><button class="admin-tab" type="button" data-admin-section="rules" aria-selected="false">RULES EDITOR</button></div>
           <div class="admin-layout">
-            <div id="admin-section-guilds" class="admin-panel-view active"><section class="admin-section"><div class="admin-section-head"><div><div class="kicker">Guild Management</div><h3>GUILDS</h3><div class="subtle">New registrations are reviewed first. All guilds are searchable separately below.</div></div><span class="badge badge-gold">GUILD CONTROL</span></div><div class="admin-section-body"><div class="admin-panel review-section"><div class="panel-head"><div><div class="kicker">First Priority</div><h3>GUILD REVIEW</h3><div class="subtle">Newly registered guilds appear at the top.</div></div><span class="badge badge-gold">NEW FIRST</span></div><div class="admin-table-shell"><table class="admin-table"><thead><tr><th>Guild</th><th>Status</th></tr></thead><tbody id="pending-guild-table"><tr><td colspan="3">Loading new guilds...</td></tr></tbody></table></div></div><div class="card"><div class="panel-head"><div><div class="kicker">Directory</div><h3>ALL GUILDS</h3><div class="subtle">Only Guild Name + Status are shown in the list.</div></div><span class="badge badge-blue">SEARCH</span></div><div class="search-bar"><input id="admin-guild-search" type="search" placeholder="Search guild name, contact or email..." autocomplete="off" /><span class="search-icon">⌕</span></div><div class="admin-table-shell" style="margin-top:10px"><table class="admin-table"><thead><tr><th>Guild</th><th>Status</th></tr></thead><tbody id="all-guild-table"><tr><td colspan="3">Loading guilds...</td></tr></tbody></table></div></div></div></section></div>
+            <div id="admin-section-guilds" class="admin-panel-view active"><section class="admin-section"><div class="admin-section-head"><div><div class="kicker">Guild Management</div><h3>GUILDS</h3><div class="subtle">New registrations are reviewed first. All guilds are searchable separately below.</div></div><span class="badge badge-gold">GUILD CONTROL</span></div><div class="admin-section-body"><div class="admin-panel review-section"><div class="panel-head"><div><div class="kicker">First Priority</div><h3>GUILD REVIEW</h3><div class="subtle">Newly registered guilds appear at the top.</div></div><span class="badge badge-gold">NEW FIRST</span></div><div class="admin-table-shell"><table class="admin-table"><thead><tr><th>Guild</th><th>Status</th></tr></thead><tbody id="pending-guild-table"><tr><td colspan="3">Loading new guilds...</td></tr></tbody></table></div><div id="admin-pending-pagination" class="directory-pagination" aria-label="Pending guild pages"></div></div><div class="card"><div class="panel-head"><div><div class="kicker">Directory</div><h3>ALL GUILDS</h3><div class="subtle">Only Guild Name + Status are shown in the list.</div></div><span class="badge badge-blue">SEARCH</span></div><div class="search-bar"><input id="admin-guild-search" type="search" placeholder="Search guild name, contact or email..." autocomplete="off" /><span class="search-icon">⌕</span></div><div class="admin-table-shell" style="margin-top:10px"><table class="admin-table"><thead><tr><th>Guild</th><th>Status</th></tr></thead><tbody id="all-guild-table"><tr><td colspan="2">Loading guilds...</td></tr></tbody></table></div><div id="admin-all-pagination" class="directory-pagination" aria-label="All guild pages"></div></div></div></div></section></div>
 
             <div id="admin-section-name-changes" class="admin-panel-view"><section class="admin-section"><div class="admin-section-head"><div><div class="kicker">Guild Identity Review</div><h3>GUILD NAME CHANGE REQUESTS</h3><div class="subtle">Review each requested name. The public name and related records change only after approval.</div></div><span class="badge badge-gold">ADMIN ONLY</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button id="admin-name-change-refresh" class="btn btn-ghost btn-small" type="button">REFRESH REQUESTS</button><span class="hint">Approving a request renames the guild everywhere: results, points, challenges and the Hall of Fame.</span></div><div id="admin-name-change-status" class="status"></div><div id="admin-name-change-list" class="challenge-list"><div class="empty">Loading name-change requests...</div></div></section></div>
 
@@ -648,7 +679,7 @@
 
   <div id="modal-backdrop" class="modal-backdrop"><div id="modal" class="modal"></div></div>
   <div id="password-recovery-backdrop" class="modal-backdrop"><div class="modal"><div class="modal-head"><div><div class="kicker">Account Recovery</div><h3>SET NEW PASSWORD</h3></div></div><form id="password-recovery-form"><label>NEW PASSWORD<input id="recovery-password" type="password" minlength="8" autocomplete="new-password" placeholder="Minimum 8 characters" required /></label><label style="margin-top:10px">CONFIRM PASSWORD<input id="recovery-password-confirm" type="password" minlength="8" autocomplete="new-password" placeholder="Repeat new password" required /></label><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:13px"><button class="btn btn-primary" type="submit">UPDATE PASSWORD</button></div><div id="recovery-status" class="status"></div></form></div></div>
-  <footer class="footer"><div class="container footer-inner"><span>7TH UNIVERSE • GUILD VS GUILD</span><span>RULES ARE EQUAL FOR ALL GUILDS</span><span class="version-chip">V51.0 • SECURE &amp; FAST</span></div></footer>
+  <footer class="footer"><div class="container footer-inner"><span>7TH UNIVERSE GVG | Competitive Guild Arena</span><span>RULES ARE EQUAL FOR ALL GUILDS</span><span class="version-chip">V51.0 • SECURE &amp; FAST</span></div></footer>
 
   <script>
   /* V18.9: Standalone match-time picker. It does not depend on Supabase or the main app script. */
@@ -761,7 +792,7 @@
   <script>window.supabase&&window.supabase.createClient||document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');</script>
   <script>
 (function(){
-  window.__GVG_HTML_VERSION='51.0';
+  window.__GVG_HTML_VERSION='52.0';
   function show(msg){
     try{
       var d=document.getElementById('gvg-fatal');
@@ -787,7 +818,7 @@
   });
 })();
 </script>
-<script src="./script.js?v=51.1-proxy"></script>
+<script src="./script.js?v=52.0"></script>
   <div id="app-dialog-backdrop" class="app-dialog-backdrop" aria-hidden="true"><div id="app-dialog" class="app-dialog" role="dialog" aria-modal="true" aria-labelledby="app-dialog-title"></div></div>
 
 </body>

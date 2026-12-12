@@ -1,4 +1,4 @@
-window.__GVG_SCRIPT_VERSION='51.0';
+window.__GVG_SCRIPT_VERSION='52.0';
 /*
   7TH UNIVERSE GVG — FINAL FRONTEND
   Uses two isolated Supabase Auth clients so the Admin browser session
@@ -202,6 +202,10 @@ async function getCaptchaToken(key) {
   }
 }
 
+
+const DIRECTORY_PAGE_SIZE = 50;
+const PROFILE_PAGE_SIZE = 24;
+const directoryPages = { member: 0, profiles: 0, adminPending: 0, adminAll: 0 };
 
 const state = {
   user: null,
@@ -1211,6 +1215,37 @@ async function renderMemberIdentity(){
   badge.className=g.approval_status==='approved'?'badge badge-green':'badge badge-gold'; badge.textContent=String(g.approval_status||'').toUpperCase();
 }
 
+function paintDirectoryPager(containerId,kind,page,pageCount,total){
+  const el=$(containerId); if(!el) return;
+  const pages=Math.max(1,pageCount);
+  el.innerHTML=`<button type="button" data-directory-page="${kind}" data-page="${Math.max(0,page-1)}" ${page<=0?'disabled':''}>PREVIOUS</button><span>PAGE ${page+1} OF ${pages} &bull; ${Number(total||0).toLocaleString()} GUILDS</span><button type="button" data-directory-page="${kind}" data-page="${Math.min(pages-1,page+1)}" ${page>=pages-1?'disabled':''}>NEXT</button>`;
+}
+
+function renderRegisteredGuildDirectory(){
+  const target=$('registered-guild-list');
+  if(!target) return;
+  const query=String($('registered-guild-search')?.value||'').trim().toLowerCase();
+  const rows=(state.registeredGuilds||[]).filter(g=>{
+    if(!query) return true;
+    return [g.guild_name,g.approval_status,g.is_banned?'banned':'',g.guild_uid].some(v=>String(v||'').toLowerCase().includes(query));
+  });
+  const pages=Math.max(1,Math.ceil(rows.length/DIRECTORY_PAGE_SIZE));
+  directoryPages.member=Math.min(directoryPages.member,pages-1);
+  const page=directoryPages.member,offset=page*DIRECTORY_PAGE_SIZE;
+  const visible=rows.slice(offset,offset+DIRECTORY_PAGE_SIZE);
+  target.innerHTML=visible.length?visible.map((g,i)=>{
+    const banned=Boolean(g.is_banned);
+    const status=banned?'BANNED':String(g.approval_status||'').toUpperCase();
+    const cls=banned?'registered-status-banned':g.approval_status==='approved'?'registered-status-approved':g.approval_status==='pending'?'registered-status-pending':'registered-status-rejected';
+    return `<tr><td class="pos">${escapeHtml(g.rank_no||offset+i+1)}</td><td><div class="registered-guild-name">${escapeHtml(g.guild_name)}${groupIcon(g.guild_name)}</div></td><td class="registered-guild-leaders">${escapeHtml(g.leader_count||0)}</td><td><span class="registered-status ${cls}">${escapeHtml(status)}</span></td></tr>`;
+  }).join(''):'<tr><td colspan="4">No matching guilds.</td></tr>';
+  const count=$('registered-guild-count');
+  if(count) count.textContent=`${rows.length.toLocaleString()} / ${(state.registeredGuilds||[]).length.toLocaleString()} GUILDS`;
+  const note=$('registered-guild-result-note');
+  if(note) note.textContent=rows.length?`Showing ${offset+1}–${Math.min(offset+visible.length,rows.length)} of ${rows.length.toLocaleString()} matches`:'No guilds match your search';
+  paintDirectoryPager('registered-guild-pagination','member',page,pages,rows.length);
+}
+
 async function loadRegisteredGuilds(){
   const target=$('registered-guild-list');
   const countBadge=$('registered-guild-count');
@@ -1222,15 +1257,9 @@ async function loadRegisteredGuilds(){
     if(error) throw error;
     state.registeredGuilds=Array.isArray(data)?data:[];
     state.registeredGuildsLoaded=true;
-    if(countBadge) countBadge.textContent=`${state.registeredGuilds.length} GUILDS`;
-    target.innerHTML=state.registeredGuilds.length
-      ? state.registeredGuilds.map((g,i)=>{
-          const banned=Boolean(g.is_banned);
-          const status=banned?'BANNED':String(g.approval_status||'').toUpperCase();
-          const cls=banned?'registered-status-banned':g.approval_status==='approved'?'registered-status-approved':g.approval_status==='pending'?'registered-status-pending':'registered-status-rejected';
-          return `<tr><td class="pos">${escapeHtml(g.rank_no||i+1)}</td><td><div class="registered-guild-name">${escapeHtml(g.guild_name)}${groupIcon(g.guild_name)}</div></td><td class="registered-guild-leaders">${escapeHtml(g.leader_count||0)}</td><td><span class="registered-status ${cls}">${escapeHtml(status)}</span></td></tr>`;
-        }).join('')
-      : '<tr><td colspan="4">No registered guilds yet.</td></tr>';
+    directoryPages.member=0;
+    if(countBadge) countBadge.textContent=`${state.registeredGuilds.length.toLocaleString()} GUILDS`;
+    renderRegisteredGuildDirectory();
   }catch(error){
     console.error('Registered guild load failed:',error);
     target.innerHTML='<tr><td colspan="4">Could not load registered guilds.</td></tr>';
@@ -1888,9 +1917,19 @@ function guildStatusLabel(g){ if(g.is_banned || (g.ban_until&&new Date(g.ban_unt
 function guildStatusClass(g){ if(g.is_banned || (g.ban_until&&new Date(g.ban_until)>new Date()))return 'status-banned'; if(g.approval_status==='approved')return 'status-approved'; if(g.approval_status==='pending')return 'status-pending'; return 'status-rejected'; }
 function filteredGuilds(){const q=($('admin-guild-search').value||'').trim().toLowerCase();const base=state.guilds.filter(g=>String(g.approval_status)!=='pending');if(!q)return base;return base.filter(g=>[g.guild_name,g.contact,g.approval_status,g.email_list].some(v=>String(v||'').toLowerCase().includes(q)));}
 function guildMenu(g){return `<div class="menu-wrap"><button class="dots-btn" type="button" data-menu-button="${escapeHtml(g.id)}">⋮</button><div class="dots-menu" id="menu-${escapeHtml(g.id)}"><button type="button" data-action="guild-info" data-id="${escapeHtml(g.id)}">GUILD INFO</button><button type="button" data-action="guild-edit" data-id="${escapeHtml(g.id)}">EDIT</button><button class="danger" type="button" data-action="guild-remove" data-id="${escapeHtml(g.id)}">REMOVE GUILD</button></div></div>`;}
-function renderGuildTable(targetId,rows){const target=$(targetId);if(!target)return;target.innerHTML=rows.length?rows.map(g=>`<tr><td><div class="guild-row"><div class="guild-main"><strong>${escapeHtml(g.guild_name)}</strong><span>${escapeHtml(g.leader_count)} leader(s)</span></div>${guildMenu(g)}</div></td><td><span class="status-pill ${guildStatusClass(g)}">${escapeHtml(guildStatusLabel(g))}</span></td></tr>`).join(''):'<tr><td colspan="2">No matching guilds.</td></tr>';}
+function renderGuildTable(targetId,rows){
+  const target=$(targetId); if(!target) return;
+  const kind=targetId==='pending-guild-table'?'adminPending':'adminAll';
+  const pagerId=kind==='adminPending'?'admin-pending-pagination':'admin-all-pagination';
+  const pageCount=Math.max(1,Math.ceil(rows.length/DIRECTORY_PAGE_SIZE));
+  directoryPages[kind]=Math.min(directoryPages[kind],pageCount-1);
+  const page=directoryPages[kind],offset=page*DIRECTORY_PAGE_SIZE;
+  const visible=rows.slice(offset,offset+DIRECTORY_PAGE_SIZE);
+  target.innerHTML=visible.length?visible.map(g=>`<tr><td><div class="guild-row"><div class="guild-main"><strong>${escapeHtml(g.guild_name)}</strong><span>${escapeHtml(g.leader_count)} leader(s)</span></div>${guildMenu(g)}</div></td><td><span class="status-pill ${guildStatusClass(g)}">${escapeHtml(guildStatusLabel(g))}</span></td></tr>`).join(''):'<tr><td colspan="2">No matching guilds.</td></tr>';
+  paintDirectoryPager(pagerId,kind,page,pageCount,rows.length);
+}
 async function loadAdminGuilds(){
-  try{const {data,error}=await adminDb.rpc('admin_get_guild_directory');if(error)throw error;state.guilds=data||[];const pending=state.guilds.filter(g=>String(g.approval_status)==='pending');renderGuildTable('pending-guild-table',pending);renderGuildTable('all-guild-table',filteredGuilds());}catch(error){showStatus('admin-status','error',humanizeError(error));}
+  try{const {data,error}=await adminDb.rpc('admin_get_guild_directory');if(error)throw error;state.guilds=Array.isArray(data)?data:[];directoryPages.adminPending=0;directoryPages.adminAll=0;const pending=state.guilds.filter(g=>String(g.approval_status)==='pending');renderGuildTable('pending-guild-table',pending);renderGuildTable('all-guild-table',filteredGuilds());}catch(error){showStatus('admin-status','error',humanizeError(error));}
 }
 function leaderArray(g){ try{return Array.isArray(g.leaders)?g.leaders:(typeof g.leaders==='string'?JSON.parse(g.leaders):[]);}catch{return [];} }
 function findGuild(id){return state.guilds.find(g=>g.id===id)||null;}
@@ -2361,8 +2400,14 @@ function renderPublicGuildProfiles(){
   const target=$('public-guild-profile-grid'); if(!target)return;
   const q=String($('public-guild-profile-search')?.value||'').trim().toLowerCase();
   const rows=(state.guildProfiles||[]).filter(p=>!q||String(p.guild_name||'').toLowerCase().includes(q)||String(p.guild_uid||'').toLowerCase().includes(q));
-  const count=$('public-profile-count');if(count)count.textContent=`${rows.length} GUILDS`;
-  target.innerHTML=rows.length?rows.map(p=>{const info=guildBadgeInfo(p);return `<article class="guild-profile-card" data-rt="${Number(info?.rt)||0}">${guildAvatarMarkup(p,true)}<div class="guild-profile-main"><div class="guild-profile-name">${p.rank_no?`<span class="rank-no">#${p.rank_no}</span>`:''}${escapeHtml(p.guild_name)}</div><div class="guild-profile-uid">UID: ${escapeHtml(p.guild_uid||'Not added')}</div>${titleChipMarkup(info?.title)}${p.profile_incomplete?'<div class="guild-profile-meta">PROFILE SETUP PENDING · MATCH STATS NOT AVAILABLE</div>':`<div class="guild-profile-meta">${numberMetric(p,'total_played')} PLAYED · ${numberMetric(p,'wins')}W / ${numberMetric(p,'losses')}L${p.win_rate_pct!==null&&p.win_rate_pct!==undefined?` · <span class="wr-chip">${p.win_rate_pct}% WIN RATE</span>`:''}</div>${p.matches_played>0&&p.matches_played<GVG_MIN_RANKED_MATCHES?`<div class="guild-profile-meta" style="opacity:.7">Unranked · needs ${GVG_MIN_RANKED_MATCHES} matches (${p.matches_played} played)</div>`:''}<div class="guild-profile-meta">🏆 ${numberMetric(p,'weekly_trophies')} weekly · ${numberMetric(p,'monthly_trophies')} monthly</div>${topBadgeStripMarkup(info)}`}<button class="btn btn-green btn-small" style="margin-top:8px" type="button" data-action="open-public-guild-profile" data-guild="${escapeHtml(p.guild_name_normalized||normalizeGuild(p.guild_name))}">VIEW PROFILE</button></div></article>`;}).join(''):'<div class="empty">No approved guild profiles match this search.</div>';
+  const pages=Math.max(1,Math.ceil(rows.length/PROFILE_PAGE_SIZE));
+  directoryPages.profiles=Math.min(directoryPages.profiles,pages-1);
+  const page=directoryPages.profiles,offset=page*PROFILE_PAGE_SIZE;
+  const visible=rows.slice(offset,offset+PROFILE_PAGE_SIZE);
+  const count=$('public-profile-count');if(count)count.textContent=`${rows.length.toLocaleString()} GUILDS`;
+  const note=$('public-profile-result-note');if(note)note.textContent=rows.length?`Showing ${offset+1}–${Math.min(offset+visible.length,rows.length)} of ${rows.length.toLocaleString()} approved guilds`:'No approved guild profiles match this search';
+  target.innerHTML=visible.length?visible.map(p=>{const info=guildBadgeInfo(p);return `<article class="guild-profile-card" data-rt="${Number(info?.rt)||0}">${guildAvatarMarkup(p,true)}<div class="guild-profile-main"><div class="guild-profile-name">${p.rank_no?`<span class="rank-no">#${p.rank_no}</span>`:''}${escapeHtml(p.guild_name)}</div><div class="guild-profile-uid">UID: ${escapeHtml(p.guild_uid||'Not added')}</div>${titleChipMarkup(info?.title)}${p.profile_incomplete?'<div class="guild-profile-meta">PROFILE SETUP PENDING · MATCH STATS NOT AVAILABLE</div>':`<div class="guild-profile-meta">${numberMetric(p,'total_played')} PLAYED · ${numberMetric(p,'wins')}W / ${numberMetric(p,'losses')}L${p.win_rate_pct!==null&&p.win_rate_pct!==undefined?` · <span class="wr-chip">${p.win_rate_pct}% WIN RATE</span>`:''}</div>${p.matches_played>0&&p.matches_played<GVG_MIN_RANKED_MATCHES?`<div class="guild-profile-meta" style="opacity:.7">Unranked · needs ${GVG_MIN_RANKED_MATCHES} matches (${p.matches_played} played)</div>`:''}<div class="guild-profile-meta">🏆 ${numberMetric(p,'weekly_trophies')} weekly · ${numberMetric(p,'monthly_trophies')} monthly</div>${topBadgeStripMarkup(info)}`}<button class="btn btn-green btn-small" style="margin-top:8px" type="button" data-action="open-public-guild-profile" data-guild="${escapeHtml(p.guild_name_normalized||normalizeGuild(p.guild_name))}">VIEW PROFILE</button></div></article>`;}).join(''):'<div class="empty">No approved guild profiles match this search.</div>';
+  paintDirectoryPager('public-profile-pagination','profiles',page,pages,rows.length);
 }
 function setLogoCooldownNote(profile){
   const note=$('guild-logo-cooldown-note'),file=$('guild-profile-logo');if(!note||!file)return;
@@ -2917,6 +2962,17 @@ document.addEventListener('toggle',(event)=>{
 },true);
 
 document.addEventListener('click',async(e)=>{
+  const pageButton=e.target.closest('[data-directory-page]');
+  if(pageButton){
+    const kind=pageButton.dataset.directoryPage,requested=Number(pageButton.dataset.page);
+    if(Number.isFinite(requested)){
+      if(kind==='member'){directoryPages.member=requested;renderRegisteredGuildDirectory();}
+      else if(kind==='profiles'){directoryPages.profiles=requested;renderPublicGuildProfiles();}
+      else if(kind==='adminPending'){directoryPages.adminPending=requested;renderGuildTable('pending-guild-table',state.guilds.filter(g=>String(g.approval_status)==='pending'));}
+      else if(kind==='adminAll'){directoryPages.adminAll=requested;renderGuildTable('all-guild-table',filteredGuilds());}
+    }
+    return;
+  }
   const actionEl=e.target.closest('[data-action]');
   if(actionEl){const action=actionEl.dataset.action,id=actionEl.dataset.id;if(action==='result-from-challenge')return selectChallengeForResult(id);if(action==='close-modal')return closeModal();if(action==='link-go-login')return linkGoLogin();if(action==='link-go-register')return linkGoRegister();if(action==='guild-info'){const g=findGuild(id);if(g)adminGuildInfo(g);return;}if(action==='guild-edit'){const g=findGuild(id);if(g)adminGuildEdit(g);return;}if(action==='guild-remove')return removeGuild(id);if(action==='approve-leader')return setLeaderApproval(id,'approved');if(action==='reject-leader')return setLeaderApproval(id,'rejected');if(action==='remove-leader')return removeLeader(id,actionEl.dataset.guild||'');if(action==='reset-password')return resetLeaderPassword(actionEl.dataset.email||'');if(action==='approve-result')return approveResult(id);if(action==='reject-result')return rejectResult(id);if(action==='unban-identity')return unbanIdentity(actionEl.dataset.guild||'',actionEl.dataset.contact||'');if(action==='mod-approve-guild')return moderatorApproveGuild(actionEl.dataset.guild||'');if(action==='mod-remove-guild')return moderatorRemoveGuild(actionEl.dataset.guild||'');if(action==='mod-approve-result')return moderatorApproveResult(id);if(action==='mod-reject-result')return moderatorRejectResult(id);if(action==='open-public-guild-profile')return openPublicGuildProfile(actionEl.dataset.guild||'');if(action==='hof-select-year'){state.hofYear=Number(actionEl.dataset.year);state.hofPeriod=1;renderHofYearGrid(state.hofYears||[]);return loadHallOfFameYear();}if(action==='hof-select-period'){state.hofPeriod=Number(actionEl.dataset.period);renderHallSelectedAward();return openHallOfFamePeriodDetails();}if(action==='hof-open-details')return openHallOfFamePeriodDetails();if(action==='admin-remove-hof-award')return removeHofAward(id);if(action==='approve-guild-name-change')return reviewGuildNameChangeRequest(id,true);if(action==='reject-guild-name-change')return reviewGuildNameChangeRequest(id,false);}
   const menuBtn=e.target.closest('[data-menu-button]');if(menuBtn){const id=menuBtn.dataset.menuButton;document.querySelectorAll('.dots-menu.open').forEach(x=>{if(x.id!==`menu-${id}`)x.classList.remove('open')});const mn=document.getElementById(`menu-${id}`);if(mn){mn.classList.toggle('open');if(mn.classList.contains('open'))placeDotsMenu(mn,menuBtn);}return;}document.querySelectorAll('.dots-menu.open').forEach(x=>x.classList.remove('open'));
@@ -3277,7 +3333,7 @@ $('guild-delete-form')?.addEventListener('submit',submitDeleteAccount);
 $('ban-form')?.addEventListener('submit',handleBan);
 ['ban-mode','ban-days','ban-hours'].forEach(id=>{$(id)?.addEventListener('input',syncBanForm);$(id)?.addEventListener('change',syncBanForm);});
 syncBanForm();
-$('public-guild-profile-search')?.addEventListener('input',renderPublicGuildProfiles);
+$('public-guild-profile-search')?.addEventListener('input',()=>{directoryPages.profiles=0;renderPublicGuildProfiles();});
 $('admin-name-change-refresh')?.addEventListener('click',loadAdminGuildNameChangeRequests);
 $('hof-season-form')?.addEventListener('submit',saveHofSeasonSettings);
 $('hof-award-form')?.addEventListener('submit',awardHofTrophy);
@@ -3289,7 +3345,10 @@ $('hof-award-year')?.addEventListener('input',()=>syncHofAwardLabelFromPeriod(fa
 $('hof-award-label')?.addEventListener('input',()=>{ $('hof-award-label').dataset.autoGenerated='0'; });
 $('admin-login-form').addEventListener('submit',handleAdminLogin);
 $('admin-logout').addEventListener('click',async()=>{try{await adminDb.auth.signOut();}catch{}state.adminUser=null;state.adminOk=false;const target=state.adminReturnToModerator&&state.moderatorOk?'moderator':state.user?'member':'public';state.adminReturnToModerator=false;openView(target);if(target==='member')await refreshMemberAfterPrivilegedView();});
-$('admin-guild-search').addEventListener('input',()=>renderGuildTable('all-guild-table',filteredGuilds()));
+$('admin-guild-search').addEventListener('input',()=>{directoryPages.adminAll=0;renderGuildTable('all-guild-table',filteredGuilds());});
+$('registered-guild-search')?.addEventListener('input',()=>{directoryPages.member=0;renderRegisteredGuildDirectory();});
+$('hero-register')?.addEventListener('click',()=>$('nav-register')?.click());
+$('hero-guest')?.addEventListener('click',()=>{const toggle=$('guest-toggle');if(toggle?.getAttribute('aria-expanded')!=='true')toggle?.click();$('guest-form')?.scrollIntoView({behavior:'smooth',block:'center'});$('guest-guild')?.focus({preventScroll:true});});
 $('modal-backdrop').addEventListener('click',(e)=>{if(e.target===$('modal-backdrop'))closeModal();});
 
 db.auth.onAuthStateChange((event,session)=>{
