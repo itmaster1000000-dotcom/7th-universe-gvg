@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script src="gvg-net-guard.js?v=1"></script>
+  <script src="gvg-net-guard.js?v=2"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#050204" />
@@ -19,14 +19,14 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="7TH UNIVERSE • Guild VS Guild" />
   <meta name="twitter:image" content="https://7th-universe-gvg.itmaster-1000000.workers.dev/og-image.jpg" />
-  <link rel="icon" type="image/jpeg" href="7th-universe-gvg-logo.jpg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="7TH UNIVERSE" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-  <link rel="preload" as="image" href="7th-universe-gvg-logo.jpg" />
+  <link rel="preload" as="image" type="image/webp" href="7th-universe-gvg-logo.webp" />
   <style id="gvg-splash-css">
     html,body{background:#0a0204}
     #gvg-splash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center;overflow:hidden;color:#fff;background:radial-gradient(ellipse at 50% 38%,#c8142f 0%,#8a0e24 26%,#4a0814 52%,#1a0309 78%,#0a0204 100%),#0a0204}
@@ -41,13 +41,13 @@
   <title>7TH UNIVERSE • GUILD VS GUILD</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Cinzel:wght@700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./style.css?v=51.0-proxy" />
 </head>
 <body>
   <div id="gvg-splash" role="presentation" aria-hidden="true">
     <div class="sp-rays"></div>
-    <div class="sp-logo"><img src="7th-universe-gvg-logo.jpg" alt="" width="150" height="150" decoding="async" fetchpriority="high" /></div>
+    <div class="sp-logo"><img src="7th-universe-gvg-logo.webp" alt="" width="150" height="150" decoding="async" fetchpriority="high" /></div>
     <div class="sp-name">7TH UNIVERSE</div>
     <div class="sp-sub">GUILD VS GUILD &bull; FAIR PLAY ARENA</div>
     <div class="sp-bar"><i></i></div>
@@ -79,14 +79,14 @@
   <header>
     <div class="nav">
       <div class="nav-left"><button id="nav-menu" class="menu-btn hidden" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="side-drawer"><span class="mb-bar"></span><span class="mb-bar"></span><span class="mb-bar"></span></button><button id="nav-moderator" class="btn btn-red btn-small" type="button">MODERATOR</button></div>
-      <div class="nav-center"><img class="brand-logo" src="7th-universe-gvg-logo.jpg" alt="7TH UNIVERSE" /><div><div class="brand-title">7TH UNIVERSE</div><div class="brand-sub">GUILD VS GUILD • FAIR PLAY ARENA</div></div></div>
+      <div class="nav-center"><img class="brand-logo" src="7th-universe-gvg-logo.webp" alt="7TH UNIVERSE" /><div><div class="brand-title">7TH UNIVERSE</div><div class="brand-sub">GUILD VS GUILD • FAIR PLAY ARENA</div></div></div>
       <div class="nav-right"><button id="nav-register" class="btn btn-primary btn-small" type="button">REGISTER NEW ACCOUNT</button><button id="nav-logout" class="btn btn-red btn-small hidden" type="button">LOGOUT</button></div>
     </div>
   </header>
   <div id="admin-backdrop" class="drawer-backdrop" hidden></div>
   <aside id="admin-drawer" class="side-drawer" aria-hidden="true" aria-label="Admin menu">
     <div class="drawer-head">
-      <img class="drawer-logo" src="7th-universe-gvg-logo.jpg" alt="" />
+      <img class="drawer-logo" src="7th-universe-gvg-logo.webp" alt="" />
       <div class="drawer-brand"><b>7TH UNIVERSE</b><small>ADMIN CONTROL</small></div>
       <button id="admin-drawer-close" class="close-btn" type="button" aria-label="Close menu">&times;</button>
     </div>
@@ -95,7 +95,7 @@
   <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
   <aside id="side-drawer" class="side-drawer" aria-hidden="true" aria-label="Main menu">
     <div class="drawer-head">
-      <img class="drawer-logo" src="7th-universe-gvg-logo.jpg" alt="" />
+      <img class="drawer-logo" src="7th-universe-gvg-logo.webp" alt="" />
       <div class="drawer-brand"><b>7TH UNIVERSE</b><small id="drawer-guild">GVG MENU</small></div>
       <button id="drawer-close" class="close-btn" type="button" aria-label="Close menu">&times;</button>
     </div>
@@ -116,7 +116,7 @@
     <section id="public-landing">
       <div id="public-view" class="landing-wrap">
         <div class="card login-card">
-          <div class="login-brand"><img src="7th-universe-gvg-logo.jpg" alt="7TH UNIVERSE logo" /><div><strong>7TH UNIVERSE</strong><span>GUILD VS GUILD • LEADER ARENA</span></div></div>
+          <div class="login-brand"><img src="7th-universe-gvg-logo.webp" alt="7TH UNIVERSE logo" /><div><strong>7TH UNIVERSE</strong><span>GUILD VS GUILD • LEADER ARENA</span></div></div>
           <div class="login-head"><div class="kicker">Leader Access</div><h1 class="title">LEADER LOGIN</h1><p>Guild leaders enter their existing account email and password to access the live GVG arena.</p></div>
           <form id="login-form" novalidate style="margin-top:17px">
             <div class="field-grid"><label class="full">ACCOUNT EMAIL<input id="login-email" type="email" autocomplete="email" placeholder="leader@example.com" required /></label><label class="full">PASSWORD<input id="login-password" type="password" autocomplete="current-password" placeholder="Your password" required /></label></div>
@@ -139,7 +139,7 @@
 
       <div id="register-view" class="landing-wrap hidden">
         <div class="card login-card">
-          <div class="login-brand"><img src="7th-universe-gvg-logo.jpg" alt="7TH UNIVERSE logo" /><div><strong>CREATE ACCOUNT</strong><span>7TH UNIVERSE GVG LEADER</span></div></div>
+          <div class="login-brand"><img src="7th-universe-gvg-logo.webp" alt="7TH UNIVERSE logo" /><div><strong>CREATE ACCOUNT</strong><span>7TH UNIVERSE GVG LEADER</span></div></div>
           <div class="login-head"><div class="kicker">New Leader</div><h1 class="title">REGISTER</h1><p>One account registers one leader. A guild can have a maximum of two leaders with different contact numbers.</p></div>
           <form id="register-form" novalidate style="margin-top:17px">
             <div class="field-grid"><label>GUILD NAME<input id="register-guild" type="text" maxlength="30" placeholder="Letters and numbers only, e.g. ELITE FORCE" autocomplete="off" required /></label><label>CONTACT NUMBER<input id="register-contact" type="tel" autocomplete="tel" maxlength="30" placeholder="03XXXXXXXXX" required /></label><label>GUILD UID <span class="opt-tag">OPTIONAL</span><input id="register-uid" type="text" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="Free Fire guild UID" /></label><label>GUILD LOGO <span class="opt-tag">OPTIONAL</span><input id="register-logo" type="file" accept="image/jpeg,image/png,image/webp" /></label><label class="full">ACCOUNT EMAIL<input id="register-email" type="email" autocomplete="email" placeholder="leader@example.com" required /></label><label class="full">PASSWORD<input id="register-password" type="password" autocomplete="new-password" minlength="8" placeholder="Minimum 8 characters" required /></label><label class="full">CONFIRM PASSWORD<input id="register-password-confirm" type="password" autocomplete="new-password" minlength="8" placeholder="Re-enter password" required /></label></div>
@@ -501,7 +501,7 @@
         <div id="member-section-about" class="member-view">
           <div class="card about-card">
             <div class="about-hero">
-              <img class="about-logo" src="7th-universe-gvg-logo.jpg" alt="7TH UNIVERSE GVG" />
+              <img class="about-logo" src="7th-universe-gvg-logo.webp" alt="7TH UNIVERSE GVG" />
               <div class="kicker">Our Community</div>
               <h3>7TH UNIVERSE GVG</h3>
               <div class="about-tag">FREE FIRE &bull; GUILD VS GUILD</div>
@@ -548,7 +548,7 @@
 
             <div id="admin-section-results" class="admin-panel-view"><section class="admin-section"><div class="admin-section-head"><div><div class="kicker">Admin Verification</div><h3>RESULTS REVIEW</h3><div class="subtle">Results are now a separate admin section. Normally only match names, score and status are shown; open a result to view the single proof image.</div></div><span class="badge badge-gold">PROOF REVIEW</span></div><div class="admin-table-shell"><table class="admin-table"><thead><tr><th>Match</th><th>Score</th><th>Submitted (PKT)</th><th>Status / Proof</th><th>Action</th></tr></thead><tbody id="admin-result-table"><tr><td colspan="5">Loading results...</td></tr></tbody></table></div></section></div>
 
-            <div id="admin-section-ban" class="admin-panel-view"><section class="admin-section"><div class="admin-section-head"><div><div class="kicker">Enforcement</div><h3>BAN GUILD</h3><div class="subtle">Permanent or timed ban by guild name. The ban covers both leaders of the guild.</div></div><span class="badge badge-red">BAN CONTROL</span></div><div class="admin-panel"><form id="ban-form" novalidate><div class="field-grid"><label class="full">GUILD NAME<input id="ban-guild" type="text" maxlength="80" placeholder="Guild name" /></label><label class="full">BAN DURATION<select id="ban-duration"><option value="permanent">Permanent</option><option value="1h">1 Hour</option><option value="6h">6 Hours</option><option value="1d">1 Day</option><option value="3d">3 Days</option><option value="7d">7 Days</option></select></label><label class="full">REASON<input id="ban-reason" type="text" maxlength="250" value="Rule violation" /></label></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:13px"><button class="btn btn-red" type="submit">BAN GUILD</button></div><div id="ban-status" class="status"></div></form><div class="divider"></div><div class="kicker">Active Ban Records</div><div id="ban-list" class="challenge-list" style="margin-top:9px"><div class="empty">Loading bans...</div></div></div></section></div>
+            <div id="admin-section-ban" class="admin-panel-view"><section class="admin-section"><div class="admin-section-head"><div><div class="kicker">Enforcement</div><h3>BAN GUILD</h3><div class="subtle">Permanent or timed ban by guild name. The ban covers both leaders of the guild.</div></div><span class="badge badge-red">BAN CONTROL</span></div><div class="admin-panel"><form id="ban-form" novalidate><div class="field-grid"><label class="full">GUILD NAME<input id="ban-guild" type="text" maxlength="80" placeholder="Guild name" /></label><label class="full">BAN TYPE<select id="ban-mode"><option value="timed" selected>Timed (choose days and hours)</option><option value="permanent">Permanent</option></select></label><label id="ban-days-wrap">DAYS<input id="ban-days" type="number" inputmode="numeric" min="0" max="365" step="1" placeholder="0" /></label><label id="ban-hours-wrap">HOURS<input id="ban-hours" type="number" inputmode="numeric" min="0" max="23" step="1" placeholder="0" /></label><div id="ban-preview" class="subtle full" aria-live="polite"></div><label class="full">REASON<input id="ban-reason" type="text" maxlength="250" value="Rule violation" /></label></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:13px"><button class="btn btn-red" type="submit">BAN GUILD</button></div><div id="ban-status" class="status"></div></form><div class="divider"></div><div class="kicker">Active Ban Records</div><div id="ban-list" class="challenge-list" style="margin-top:9px"><div class="empty">Loading bans...</div></div></div></section></div>
             <div id="admin-section-rules" class="admin-panel-view" style="display:none"><section class="card"><div class="panel-head"><div><div class="kicker">Content</div><h3>RULES EDITOR</h3><div class="subtle">Change the three Rules buttons shown to every guild. Each line becomes one bullet. Start a line with NOTE: for a highlighted note. A phone number like +92 300 1234567 becomes a WhatsApp link.</div></div></div><div id="rules-editor"></div><div id="rules-editor-status" class="status"></div></section></div>
             <div id="admin-section-trophies" class="admin-panel-view">
               <section class="admin-section">
@@ -648,7 +648,7 @@
 
   <div id="modal-backdrop" class="modal-backdrop"><div id="modal" class="modal"></div></div>
   <div id="password-recovery-backdrop" class="modal-backdrop"><div class="modal"><div class="modal-head"><div><div class="kicker">Account Recovery</div><h3>SET NEW PASSWORD</h3></div></div><form id="password-recovery-form"><label>NEW PASSWORD<input id="recovery-password" type="password" minlength="8" autocomplete="new-password" placeholder="Minimum 8 characters" required /></label><label style="margin-top:10px">CONFIRM PASSWORD<input id="recovery-password-confirm" type="password" minlength="8" autocomplete="new-password" placeholder="Repeat new password" required /></label><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:13px"><button class="btn btn-primary" type="submit">UPDATE PASSWORD</button></div><div id="recovery-status" class="status"></div></form></div></div>
-  <footer class="footer"><div class="container footer-inner"><span>7TH UNIVERSE • GUILD VS GUILD</span><span>RULES ARE EQUAL FOR ALL GUILDS</span><span class="version-chip">V47.0 • SECURE &amp; FAST</span></div></footer>
+  <footer class="footer"><div class="container footer-inner"><span>7TH UNIVERSE • GUILD VS GUILD</span><span>RULES ARE EQUAL FOR ALL GUILDS</span><span class="version-chip">V51.0 • SECURE &amp; FAST</span></div></footer>
 
   <script>
   /* V18.9: Standalone match-time picker. It does not depend on Supabase or the main app script. */
@@ -757,7 +757,8 @@
   })();
   </script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./supabase.js?v=1"></script>
+  <script>window.supabase&&window.supabase.createClient||document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');</script>
   <script>
 (function(){
   window.__GVG_HTML_VERSION='51.0';
@@ -786,7 +787,7 @@
   });
 })();
 </script>
-<script src="./script.js?v=51.0-proxy"></script>
+<script src="./script.js?v=51.1-proxy"></script>
   <div id="app-dialog-backdrop" class="app-dialog-backdrop" aria-hidden="true"><div id="app-dialog" class="app-dialog" role="dialog" aria-modal="true" aria-labelledby="app-dialog-title"></div></div>
 
 </body>

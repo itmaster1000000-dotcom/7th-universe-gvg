@@ -7,9 +7,9 @@
  *  1. Hides harmless errors that some phone browsers inject
  *     (for example "WebViewJavascriptBridge is not defined"), so players
  *     no longer see the red "Website error" banner for them.
- *  2. When a request to Supabase or the proxy fails at network level
- *     ("Failed to fetch"), it shows one small help bar with the fix.
- *     The bar hides itself as soon as a request succeeds again.
+ *  2. Only when the phone really has no internet, it shows one small
+ *     "You are offline" bar. It hides itself as soon as a request succeeds.
+ *     (The old "turn off Private DNS / VPN" message was removed.)
  *
  * What it does NOT do: it never changes a request, a response or an error,
  * so the site's own login and proxy logic keep working exactly as before.
@@ -76,7 +76,7 @@
 
   function show() {
     if (bar || Date.now() < muteUntil) return;
-    var offline = navigator.onLine === false;
+    if (navigator.onLine !== false) return; // no DNS/VPN advice any more: only a real offline phone gets a bar
 
     bar = el('div',
       'position:fixed;left:10px;right:10px;bottom:12px;' +
@@ -88,13 +88,8 @@
       'font-family:inherit;font-size:14px;line-height:1.4;text-align:left');
     bar.setAttribute('role', 'alert');
 
-    bar.appendChild(el('div', 'font-weight:700;color:#fff;margin-bottom:4px',
-      offline ? 'You are offline' : 'Cannot reach the server'));
-    bar.appendChild(el('div', 'margin:0',
-      offline
-        ? 'Check your internet connection, then reload.'
-        : 'Turn off Private DNS, VPN or any DNS-blocking app. ' +
-          'Then switch between Wi-Fi and mobile data and reload.'));
+    bar.appendChild(el('div', 'font-weight:700;color:#fff;margin-bottom:4px', 'You are offline'));
+    bar.appendChild(el('div', 'margin:0', 'Check your internet connection, then reload.'));
 
     var row = el('div', 'display:flex;gap:8px;margin-top:10px');
     var reload = el('button',

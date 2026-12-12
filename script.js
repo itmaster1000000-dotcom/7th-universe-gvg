@@ -358,7 +358,7 @@ function humanizeError(error){
     const code=lastCaptchaError;
     if(/^110200/.test(code)) return 'Security check is not enabled for this website address. Please tell the Admin (code 110200).';
     if(/^1101/.test(code)) return `Security check key is wrong. Please tell the Admin (code ${code}).`;
-    if(code==='script-blocked') return 'The security check could not load. Turn off ad-blocker, data saver or private DNS, then refresh the page and try again.';
+    if(code==='script-blocked') return 'The security check could not load. Turn off your ad-blocker or data saver, then refresh the page and try again.';
     return 'Security check failed'+(code?` (code ${code})`:'')+'. Wait a few seconds and try again. If it keeps failing, refresh the page and turn off any ad-blocker for this site.';
   }
   if(/email not confirmed/i.test(msg)) return 'Your email is not verified yet. Enter the code we emailed you.';
@@ -447,6 +447,7 @@ async function compressImageForStorage(file,{maxDimension=1800,targetBytes=1200*
   if(!sourceWidth||!sourceHeight)return file;
   let scale=Math.min(1,maxDimension/Math.max(sourceWidth,sourceHeight));
   let best=null;
+  let outType='image/webp';
   const canvas=document.createElement('canvas');
   const context=canvas.getContext('2d');
   if(!context)return file;
@@ -456,8 +457,9 @@ async function compressImageForStorage(file,{maxDimension=1800,targetBytes=1200*
     context.clearRect(0,0,canvas.width,canvas.height);
     context.drawImage(image,0,0,canvas.width,canvas.height);
     for(const quality of qualities){
-      const blob=await canvasToBlob(canvas,'image/webp',quality);
-      if(!blob||blob.type!=='image/webp')continue;
+      let blob=await canvasToBlob(canvas,outType,quality);
+      if(blob&&outType==='image/webp'&&blob.type!=='image/webp'){outType='image/jpeg';blob=await canvasToBlob(canvas,outType,quality);} // Safari cannot encode WebP: use JPEG instead of uploading the huge original
+      if(!blob||blob.type!==outType)continue;
       if(!best||blob.size<best.size)best=blob;
       if(blob.size<=targetBytes)return blob;
     }
@@ -2046,7 +2048,23 @@ async function rejectResult(id){
   try{const {error}=await adminDb.rpc('admin_reject_result',{p_result_id:id,p_reason:reason.trim()||'Rejected by admin'});if(error)throw error;invalidateResultViewCaches();showStatus('admin-status','ok','Result rejected. The challenge is open again while it is still inside its cycle.');clearSectionCache('admin:results');await loadAdminResults();markSectionLoaded('admin:results');}catch(error){showStatus('admin-status','error',humanizeError(error));}
 }
 
-async function handleBan(e){e.preventDefault();clearStatus('ban-status');const guild=$('ban-guild').value.trim(),duration=$('ban-duration').value,reason=$('ban-reason').value.trim()||'Rule violation';if(!guild)return showStatus('ban-status','error','Enter the guild name to ban.');let until=null;const now=new Date();if(duration==='1h')until=new Date(now.getTime()+60*60*1000);if(duration==='6h')until=new Date(now.getTime()+6*60*60*1000);if(duration==='1d')until=new Date(now.getTime()+24*60*60*1000);if(duration==='3d')until=new Date(now.getTime()+3*24*60*60*1000);if(duration==='7d')until=new Date(now.getTime()+7*24*60*60*1000);try{const {error}=await adminDb.rpc('admin_ban_guild_identity',{p_guild_name:guild,p_contact:null,p_ban_until:until?until.toISOString():null,p_reason:reason});if(error)throw error;showStatus('ban-status','ok',until?`Guild banned until ${formatDateTime(until)}.`:'Guild permanently banned.');e.target.reset();$('ban-reason').value='Rule violation';await Promise.all([loadAdminGuilds(),loadBans()]);}catch(error){showStatus('ban-status','error',humanizeError(error));}}
+function banUntilFromForm(){
+  if(($('ban-mode')?.value||'timed')==='permanent')return {permanent:true,until:null};
+  const d=Math.floor(Number($('ban-days')?.value||0)),h=Math.floor(Number($('ban-hours')?.value||0));
+  if(!Number.isFinite(d)||!Number.isFinite(h)||d<0||h<0||d>365||h>23)return {error:'Days must be 0 to 365 and hours 0 to 23.'};
+  if(d===0&&h===0)return {error:'Enter days or hours for the ban, or choose Permanent.'};
+  return {permanent:false,until:new Date(Date.now()+(d*24+h)*3600*1000)};
+}
+function syncBanForm(){
+  try{
+    const perm=($('ban-mode')?.value==='permanent');
+    ['ban-days-wrap','ban-hours-wrap'].forEach(id=>{const el=$(id);if(el)el.style.display=perm?'none':'';});
+    const pv=$('ban-preview');if(!pv)return;
+    const r=banUntilFromForm();
+    pv.textContent=r.permanent?'The ban stays until you unban the guild.':(r.error?'':'Ban ends on '+formatDateTime(r.until)+' (Pakistan time).');
+  }catch{}
+}
+async function handleBan(e){e.preventDefault();clearStatus('ban-status');const guild=$('ban-guild').value.trim(),reason=$('ban-reason').value.trim()||'Rule violation';if(!guild)return showStatus('ban-status','error','Enter the guild name to ban.');const pick=banUntilFromForm();if(pick.error)return showStatus('ban-status','error',pick.error);const until=pick.until;try{const {error}=await adminDb.rpc('admin_ban_guild_identity',{p_guild_name:guild,p_contact:null,p_ban_until:until?until.toISOString():null,p_reason:reason});if(error)throw error;showStatus('ban-status','ok',until?`Guild banned until ${formatDateTime(until)}.`:'Guild permanently banned.');e.target.reset();$('ban-reason').value='Rule violation';syncBanForm();await Promise.all([loadAdminGuilds(),loadBans()]);}catch(error){showStatus('ban-status','error',humanizeError(error));}}
 async function loadBans(){
   try{const {data,error}=await adminDb.rpc('admin_get_active_bans');if(error)throw error;state.bans=data||[];const target=$('ban-list');target.innerHTML=state.bans.length?state.bans.map(b=>`<div class="challenge-card"><div class="meta-row"><div><div class="name">${escapeHtml(b.guild_name||'Identity ban')}</div><div class="subtle">${escapeHtml(formatContact(b.contact||''))}</div></div><span class="badge badge-red">${b.ban_until?escapeHtml(formatDateTime(b.ban_until)):'PERMANENT'}</span></div><div class="contact-line"><span class="muted cell-note">${escapeHtml(b.reason||'Rule violation')}</span><button class="btn btn-green btn-small" type="button" data-action="unban-identity" data-guild="${escapeHtml(b.guild_name||'')}" data-contact="${escapeHtml(b.contact||'')}">UNBAN</button></div></div>`).join(''):'<div class="empty">No active bans.</div>';}catch(error){console.error(error);}
 }
@@ -3257,6 +3275,8 @@ $('guild-code-form')?.addEventListener('submit',submitGuildCode);
 $('guest-form')?.addEventListener('submit',submitGuestLogin);
 $('guild-delete-form')?.addEventListener('submit',submitDeleteAccount);
 $('ban-form')?.addEventListener('submit',handleBan);
+['ban-mode','ban-days','ban-hours'].forEach(id=>{$(id)?.addEventListener('input',syncBanForm);$(id)?.addEventListener('change',syncBanForm);});
+syncBanForm();
 $('public-guild-profile-search')?.addEventListener('input',renderPublicGuildProfiles);
 $('admin-name-change-refresh')?.addEventListener('click',loadAdminGuildNameChangeRequests);
 $('hof-season-form')?.addEventListener('submit',saveHofSeasonSettings);
