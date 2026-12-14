@@ -2334,23 +2334,21 @@ document.addEventListener('click',event=>{
 function numberMetric(p,key){return Number(p?.[key]||0);}
 function guildAvatarMarkup(p,small=false){return p?.guild_logo_url?`<div class="guild-profile-avatar" ${small?'style="width:56px;height:56px;flex-basis:56px"':''}><img src="${escapeHtml(p.guild_logo_url)}" alt="${escapeHtml(p.guild_name)} logo" loading="lazy" /></div>`:`<div class="guild-profile-avatar" ${small?'style="width:56px;height:56px;flex-basis:56px"':''}><span class="avatar-fallback">🛡️</span></div>`;}
 
-/* Guild ranking list: guilds with 5+ approved matches are RANKED by win rate (highest first), so a lucky 1-0 guild cannot sit above a proven one.
-   Guilds with fewer matches follow (still by win rate), and guilds with no matches come last. */
-const GVG_MIN_RANKED_MATCHES=5;
+/* Guild ranking list: the guild with the MOST WINS is on top. Ties: better win rate, then fewer losses, then more matches played, then name.
+   Guilds that have played at least one match get a rank number; guilds with no matches come last without one. */
 function guildWinStats(p){const w=Number(p?.wins)||0,l=Number(p?.losses)||0,t=w+l;return {w,l,t,rate:t?w/t:-1};}
 function rankGuildProfiles(list){
   const decorated=list.map(p=>({p,s:guildWinStats(p)}));
-  const band=x=>x.s.t>=GVG_MIN_RANKED_MATCHES?0:(x.s.t>0?1:2);
-  decorated.sort((A,B)=>band(A)-band(B)||B.s.rate-A.s.rate||B.s.t-A.s.t||B.s.w-A.s.w||String(A.p.guild_name||'').localeCompare(String(B.p.guild_name||'')));
+  decorated.sort((A,B)=>B.s.w-A.s.w||B.s.rate-A.s.rate||A.s.l-B.s.l||B.s.t-A.s.t||String(A.p.guild_name||'').localeCompare(String(B.p.guild_name||'')));
   let n=0;
-  return decorated.map(x=>{x.p.rank_no=band(x)===0?++n:0;x.p.win_rate_pct=x.s.t?Math.round(x.s.rate*1000)/10:null;x.p.matches_played=x.s.t;return x.p;});
+  return decorated.map(x=>{x.p.rank_no=x.s.t>0?++n:0;x.p.win_rate_pct=x.s.t?Math.round(x.s.rate*1000)/10:null;x.p.matches_played=x.s.t;return x.p;});
 }
 function renderPublicGuildProfiles(){
   const target=$('public-guild-profile-grid'); if(!target)return;
   const q=String($('public-guild-profile-search')?.value||'').trim().toLowerCase();
   const rows=(state.guildProfiles||[]).filter(p=>!q||String(p.guild_name||'').toLowerCase().includes(q)||String(p.guild_uid||'').toLowerCase().includes(q));
   const count=$('public-profile-count');if(count)count.textContent=`${rows.length} GUILDS`;
-  target.innerHTML=rows.length?rows.map(p=>{const info=guildBadgeInfo(p);return `<article class="guild-profile-card" data-rt="${Number(info?.rt)||0}">${guildAvatarMarkup(p,true)}<div class="guild-profile-main"><div class="guild-profile-name">${p.rank_no?`<span class="rank-no">#${p.rank_no}</span>`:''}${escapeHtml(p.guild_name)}</div><div class="guild-profile-uid">UID: ${escapeHtml(p.guild_uid||'Not added')}</div>${titleChipMarkup(info?.title)}${p.profile_incomplete?'<div class="guild-profile-meta">PROFILE SETUP PENDING · MATCH STATS NOT AVAILABLE</div>':`<div class="guild-profile-meta">${numberMetric(p,'total_played')} PLAYED · ${numberMetric(p,'wins')}W / ${numberMetric(p,'losses')}L${p.win_rate_pct!==null&&p.win_rate_pct!==undefined?` · <span class="wr-chip">${p.win_rate_pct}% WIN RATE</span>`:''}</div>${p.matches_played>0&&p.matches_played<GVG_MIN_RANKED_MATCHES?`<div class="guild-profile-meta" style="opacity:.7">Unranked · needs ${GVG_MIN_RANKED_MATCHES} matches (${p.matches_played} played)</div>`:''}<div class="guild-profile-meta">🏆 ${numberMetric(p,'weekly_trophies')} weekly · ${numberMetric(p,'monthly_trophies')} monthly</div>${topBadgeStripMarkup(info)}`}<button class="btn btn-green btn-small" style="margin-top:8px" type="button" data-action="open-public-guild-profile" data-guild="${escapeHtml(p.guild_name_normalized||normalizeGuild(p.guild_name))}">VIEW PROFILE</button></div></article>`;}).join(''):'<div class="empty">No approved guild profiles match this search.</div>';
+  target.innerHTML=rows.length?rows.map(p=>{const info=guildBadgeInfo(p);return `<article class="guild-profile-card" data-rt="${Number(info?.rt)||0}">${guildAvatarMarkup(p,true)}<div class="guild-profile-main"><div class="guild-profile-name">${p.rank_no?`<span class="rank-no">#${p.rank_no}</span>`:''}${escapeHtml(p.guild_name)}</div><div class="guild-profile-uid">UID: ${escapeHtml(p.guild_uid||'Not added')}</div>${titleChipMarkup(info?.title)}${p.profile_incomplete?'<div class="guild-profile-meta">PROFILE SETUP PENDING · MATCH STATS NOT AVAILABLE</div>':`<div class="guild-profile-meta">${numberMetric(p,'total_played')} PLAYED · ${numberMetric(p,'wins')}W / ${numberMetric(p,'losses')}L${p.win_rate_pct!==null&&p.win_rate_pct!==undefined?` · <span class="wr-chip">${p.win_rate_pct}% WIN RATE</span>`:''}</div><div class="guild-profile-meta">🏆 ${numberMetric(p,'weekly_trophies')} weekly · ${numberMetric(p,'monthly_trophies')} monthly</div>${topBadgeStripMarkup(info)}`}<button class="btn btn-green btn-small" style="margin-top:8px" type="button" data-action="open-public-guild-profile" data-guild="${escapeHtml(p.guild_name_normalized||normalizeGuild(p.guild_name))}">VIEW PROFILE</button></div></article>`;}).join(''):'<div class="empty">No approved guild profiles match this search.</div>';
 }
 function setLogoCooldownNote(profile){
   const note=$('guild-logo-cooldown-note'),file=$('guild-profile-logo');if(!note||!file)return;
