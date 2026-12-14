@@ -2285,10 +2285,16 @@ function applyBadgeData(data){
 }
 function guildBadgeInfo(p){return state.badgeByGuild?.get(normalizeGuild(p?.guild_name_normalized||p?.guild_name||''))||null;}
 function titleTierFromText(t){const x=String(t||'');return x.startsWith('🥉')?1:x.startsWith('🥈')?2:x.startsWith('🥇')?3:x.startsWith('💠')?4:x.startsWith('💎')?5:0;}
+const GVG_CROWN_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18.5h18V21H3zM3 6l4.6 4.6L12 3.5l4.4 7.1L21 6l-2 10.5H5z"/></svg>';
+const GVG_TROPHY_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.95V19H7v2h10v-2h-4v-3.1c1.63-.32 2.98-1.45 3.61-2.95C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg>';
+/* v52: rank titles get a border in their tier colour with 1 (Bronze) to 5 (Diamond) small crowns on top;
+   Weekly / Monthly champion titles get their own golden / ultra border with a small trophy on top. */
 function titleChipMarkup(text){
   if(!text) return '';
-  const tier=titleTierFromText(text);
-  return `<span class="rank-chip ${tier?`tier-${tier}`:'champ'}">${escapeHtml(text)}</span>`;
+  const raw=String(text),tier=titleTierFromText(raw);
+  const clean=raw.replace(/^[^A-Za-z0-9]+/,'').trim()||raw;
+  if(tier) return `<span class="rank-chip rc-crowned tier-${tier}"><span class="rc-top">${GVG_CROWN_SVG.repeat(tier)}</span>${escapeHtml(clean)}</span>`;
+  return `<span class="rank-chip rc-crowned champ ${/SEASON|MONTH/i.test(raw)?'champ-month':'champ-week'}"><span class="rc-top">${GVG_TROPHY_SVG}</span>${escapeHtml(clean)}</span>`;
 }
 function topBadgeStripMarkup(info){
   if(!info) return '';
@@ -3065,7 +3071,7 @@ async function loadMyTitleOptions(){
     ];
     box.innerHTML=items.map(it=>{
       const avail=it.key==='none'||Boolean(it.text);
-      return `<label class="title-opt ${avail?'':'disabled'}"><input type="radio" name="guild-title-choice" value="${it.key}" ${d.choice===it.key?'checked':''} ${avail?'':'disabled'} /><span><b>${it.label}</b><em>${escapeHtml(avail?(it.text||''):it.locked)}</em></span></label>`;
+      return `<label class="title-opt ${avail?'':'disabled'}"><input type="radio" name="guild-title-choice" value="${it.key}" ${d.choice===it.key?'checked':''} ${avail?'':'disabled'} /><span><b>${it.label}</b>${avail&&it.text&&it.key!=='none'?`<div class="title-prev">${titleChipMarkup(it.text)}</div>`:`<em>${escapeHtml(avail?(it.text||''):it.locked)}</em>`}</span></label>`;
     }).join('');
     const slot=$('my-hub-title'); if(slot) slot.innerHTML=titleChipMarkup(d.current);
   }catch(error){ console.error('Title options failed:',error); const st=$('guild-title-status'); if(st) showStatus('guild-title-status','error',humanizeError(error)); }
@@ -4661,6 +4667,7 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
       if(error) throw error;
       if(window.gvgPlayTone) window.gvgPlayTone('sentChallenge');
       await load(true);
+      if(window.gvgAnnPopupKick) window.gvgAnnPopupKick();
     }catch(error){
       showStatus('ann-status','error',humanizeError(error));
       if(window.gvgPlayTone) window.gvgPlayTone('error');
@@ -4727,4 +4734,105 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
   // v52: register the site worker early (its tiny fetch handler is what lets Chrome offer one-tap install; OneSignal alerts use this same file)
   try{if('serviceWorker' in navigator&&location.protocol==='https:'){const reg=()=>{navigator.serviceWorker.register('OneSignalSDKWorker.js').catch(()=>{});};if(document.readyState==='complete')reg();else window.addEventListener('load',reg,{once:true});}}catch{}
   setTimeout(paint,600);
+})();
+
+
+/* ===== v52: GUILD ANNOUNCEMENT POP-UP =====
+   Every logged-in leader sees each guild announcement ONCE as a golden pop-up: the guild logo, the guild name, its rank
+   and the message in a golden box, for a few seconds, then it closes (tap anywhere or the X to close sooner).
+   A new announcement (for example the same guild posting again in a new week) is a new pop-up, once for everybody.
+   "Seen" is remembered on the phone. The data is the same get_gvg_announcements call the Dashboard uses (checked every
+   4 minutes while the site is open), so the rules stay in the database and nothing new is needed there. */
+(function(){
+  'use strict';
+  const SEEN='gvg-ann-seen:',CHECK_MS=4*60*1000,MAX_SHOW=4;
+  const NAMES={1:'BRONZE',2:'SILVER',3:'GOLDEN',4:'PLATINUM',5:'DIAMOND'};
+  const queue=[];let cur=null,pending=false,busy=false,lastCheck=0,lastViewer='';
+  const viewer=()=>(state.user&&state.user.id)||'';
+  const keyOf=a=>String(a.created_at)+'|'+normalizeGuild(a.guild_name);
+  const readSeen=()=>{try{return JSON.parse(localStorage.getItem(SEEN+viewer())||'[]');}catch{return [];}};
+  const writeSeen=list=>{try{localStorage.setItem(SEEN+viewer(),JSON.stringify(list.slice(-80)));}catch{}};
+  const reduced=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch{return false;}};
+
+  async function logoFor(name){
+    const n=normalizeGuild(name);
+    const find=list=>(list||[]).find(p=>normalizeGuild(p.guild_name_normalized||p.guild_name)===n);
+    let p=find(state.guildProfiles);
+    if(!p||!p.guild_logo_url){
+      try{const {data,error}=await readRpc('get_gvg_public_guild_profiles');if(!error&&Array.isArray(data))p=find(data)||p;}catch{}
+    }
+    return (p&&p.guild_logo_url)||'';
+  }
+
+  async function check(force){
+    const v=viewer();
+    if(!v||state.guest||!state.guild||state.guild.approval_status!=='approved')return;
+    if(v!==lastViewer){lastViewer=v;force=true;}
+    if(busy||(!force&&Date.now()-lastCheck<CHECK_MS))return;
+    busy=true;lastCheck=Date.now();
+    try{
+      const {data,error}=await db.rpc('get_gvg_announcements');
+      if(error||!Array.isArray(data)||viewer()!==v)return;
+      const seen=new Set(readSeen());
+      const fresh=data.filter(a=>a&&a.message&&a.created_at&&!seen.has(keyOf(a))&&!queue.some(q=>keyOf(q)===keyOf(a)))
+        .sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+      if(!fresh.length)return;
+      const extra=fresh.slice(0,Math.max(0,fresh.length-MAX_SHOW)); // a long backlog is not replayed: only the newest few
+      if(extra.length){extra.forEach(a=>seen.add(keyOf(a)));writeSeen([...seen]);}
+      fresh.slice(extra.length).forEach(a=>queue.push(a));
+      pump();
+    }catch(error){console.warn('Announcement pop-up could not check:',error);}
+    finally{busy=false;}
+  }
+
+  async function pump(){
+    if(cur||pending||!queue.length||document.hidden)return;
+    pending=true;
+    const a=queue.shift();
+    const seen=readSeen();seen.push(keyOf(a));writeSeen(seen); // marked as seen the moment it is shown: never repeats
+    let logo='';try{logo=await logoFor(a.guild_name);}catch{}
+    pending=false;
+    present(a,logo);
+  }
+
+  function present(a,logo){
+    const tier=Math.min(5,Math.max(1,Number(a.tier)||1));
+    const layer=document.createElement('div');
+    layer.className='gap-layer';layer.setAttribute('role','dialog');layer.setAttribute('aria-label','Guild announcement');
+    const safeLogo=/^https?:\/\//i.test(logo)?logo:'';
+    layer.innerHTML=`<div class="gap-card tier-${tier}"><button class="gap-x" type="button" aria-label="Close">&times;</button>`
+      +`<div class="gap-eyebrow">&#128226; ${a.mine?'YOUR ANNOUNCEMENT IS LIVE':'GUILD ANNOUNCEMENT'}</div>`
+      +`<div class="gap-who"><div class="gap-logo">${safeLogo?`<img src="${escapeHtml(safeLogo)}" alt="" decoding="async" />`:'&#128737;&#65039;'}</div>`
+      +`<div class="gap-name">${escapeHtml(a.guild_name)}</div>`
+      +`<span class="rank-chip rc-crowned tier-${tier}"><span class="rc-top">${GVG_CROWN_SVG.repeat(tier)}</span>${NAMES[tier]}</span></div>`
+      +`<div class="gap-msg">${escapeHtml(a.message)}</div><i class="gap-bar"></i></div>`;
+    document.body.appendChild(layer);
+    const card=layer.firstElementChild,dur=Math.min(14000,6500+String(a.message).length*90);
+    const rec={layer,done:false,timer:null,anim:null};
+    cur=rec;
+    layer.addEventListener('click',e=>{if(e.target===layer||(e.target.closest&&e.target.closest('.gap-x')))finish(rec);});
+    if(!reduced()&&typeof card.animate==='function'){
+      card.animate([{transform:'scale(.86)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:260,easing:'cubic-bezier(.16,.84,.3,1)',fill:'both'});
+      rec.anim=card.querySelector('.gap-bar').animate([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],{duration:dur,easing:'linear',fill:'both'});
+      rec.anim.onfinish=()=>finish(rec);
+    }else rec.timer=setTimeout(()=>finish(rec),dur);
+    hold();
+  }
+  function hold(){ // the countdown waits while the tab is hidden, so nobody misses it
+    const rec=cur;if(!rec||!rec.anim)return;
+    if(document.hidden){if(rec.anim.playState==='running')rec.anim.pause();}
+    else if(rec.anim.playState==='paused')rec.anim.play();
+  }
+  function finish(rec){
+    if(!rec||rec.done)return;
+    rec.done=true;clearTimeout(rec.timer);try{rec.anim&&rec.anim.cancel();}catch{}
+    rec.layer.remove();if(cur===rec)cur=null;
+    setTimeout(pump,700);
+  }
+
+  window.gvgAnnPopupKick=()=>check(true);
+  setInterval(()=>{if(!document.hidden)check(false);},30000);
+  document.addEventListener('visibilitychange',()=>{hold();if(!document.hidden){pump();check(false);}});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur)finish(cur);});
+  setTimeout(()=>check(false),5000);
 })();
