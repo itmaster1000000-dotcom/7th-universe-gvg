@@ -4577,14 +4577,14 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
 
 /* ===== v50: GUILD ANNOUNCEMENTS (rank privilege) =====
    A guild that earned a RANK TITLE can post ONE short announcement per ranking week from its Dashboard:
-   Bronze 10 letters, Silver 20, Golden 30, Platinum 40, Diamond 50. Everybody who is logged in sees this week's
+   Bronze 50 letters, Silver 100, Golden 150, Platinum 200, Diamond 300. Everybody who is logged in sees this week's
    announcements on the Dashboard. The rules are enforced in the database (gvg_v50_announcements.sql); this file only
    draws the card and mirrors the rules so mistakes are caught before sending. */
 (function(){
   'use strict';
   const el=id=>document.getElementById(id);
   const TIERS={1:{name:'BRONZE',icon:'\u{1F949}'},2:{name:'SILVER',icon:'\u{1F948}'},3:{name:'GOLDEN',icon:'\u{1F947}'},4:{name:'PLATINUM',icon:'\u{1F4A0}'},5:{name:'DIAMOND',icon:'\u{1F48E}'}};
-  const LIMITS=[[1,10],[2,20],[3,30],[4,40],[5,50]];
+  const LIMITS=[[1,50],[2,100],[3,150],[4,200],[5,300]];
   const OK_CHARS=/^[A-Za-z0-9 .,!?'-]+$/;
   let status=null,list=[],busy=false,loadedAt=0;
 
@@ -4606,17 +4606,24 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
     if(!status.can_post){
       return `<div class="ann-locked"><b>&#9940; NOT AVAILABLE</b><span>Your guild cannot announce right now.</span></div>`;
     }
-    return `<form id="ann-form" novalidate><div class="ann-box"><div class="ann-head"><span class="rank-chip tier-${status.tier}">${t.icon} ${t.name}</span><small>UP TO ${status.max_len} LETTERS &bull; ONE PER WEEK</small></div>
-      <div class="ann-input"><input id="ann-text" type="text" maxlength="${status.max_len}" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="Write your announcement" aria-label="Announcement text" /><span id="ann-count">0/${status.max_len}</span></div>
+    return `<form id="ann-form" novalidate><div class="ann-box"><div class="ann-head"><span class="rank-chip tier-${status.tier}">${t.icon} ${t.name}</span><small>UP TO ${status.max_len} LETTERS &bull; ONE PER WEEK</small></div>${ladderHtml(status.tier)}
+      <div class="ann-input"><textarea id="ann-text" rows="4" maxlength="${status.max_len}" spellcheck="false" autocapitalize="sentences" placeholder="Write your guild’s message" aria-label="Announcement text"></textarea><div class="ann-meter"><i id="ann-fill"></i></div><span id="ann-count">0/${status.max_len}</span></div>
       <button id="ann-send" class="btn btn-gold" type="submit">&#128226; ANNOUNCE</button>
       <div id="ann-status" class="status"></div>
       <small class="ann-hint">English letters, numbers, spaces and . , ! ? - only. No links or phone numbers. It cannot be edited after posting.</small></div></form>`;
+  }
+  let profiles=[];
+  function logoHtml(name){
+    const n=normalizeGuild(name),p=[...(state.guildProfiles||[]),...profiles].find(x=>x.guild_logo_url&&normalizeGuild(x.guild_name_normalized||x.guild_name)===n);
+    const u=p?p.guild_logo_url:'';
+    return /^https?:\/\//i.test(u)?`<img src="${escapeHtml(u)}" alt="" loading="lazy">`:escapeHtml(String(name||'?').charAt(0));
   }
   function listHtml(){
     if(!list.length) return '<div class="empty">No announcements this week yet.</div>';
     return list.map(a=>{
       const t=TIERS[a.tier]||TIERS[1];
-      return `<div class="ann-item tier-${Number(a.tier)||1}${a.mine?' mine':''}"><div class="ann-top"><b>${escapeHtml(a.guild_name)}</b><span class="rank-chip tier-${Number(a.tier)||1}">${t.icon} ${t.name}</span></div><p>${escapeHtml(a.message)}</p><small>${escapeHtml(when(a.created_at))}</small></div>`;
+      const r=Number(a.tier)||1;
+      return `<article class="ann-item tier-${r}${a.mine?' mine':''}"><div class="ann-top"><span class="ann-logo">${logoHtml(a.guild_name)}</span><div><b>${escapeHtml(a.guild_name)}</b><small>${escapeHtml(when(a.created_at))}</small></div><span class="rank-chip tier-${r}">${t.icon} ${t.name}</span></div><p>${escapeHtml(a.message)}</p></article>`;
     }).join('');
   }
   function paint(){
@@ -4629,14 +4636,16 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
   }
   function updateCount(){
     const inp=el('ann-text'),cnt=el('ann-count'); if(!inp||!cnt) return;
-    const clean=inp.value.replace(/[^A-Za-z0-9 .,!?'-]/g,'');
+    const clean=inp.value.replace(/\n/g,' ').replace(/[\u2018\u2019]/g,"'").replace(/[^A-Za-z0-9 .,!?'-]/g,'');
     if(clean!==inp.value) inp.value=clean;
     cnt.textContent=`${inp.value.length}/${status?status.max_len:0}`;
+    const f=el('ann-fill'); if(f&&status) f.style.width=Math.min(100,inp.value.length*100/status.max_len)+'%';
   }
   async function load(force){
     if(!state.user||state.guest||!state.guild||state.guild.approval_status!=='approved') return;
     if(!force&&Date.now()-loadedAt<20000) return;
     loadedAt=Date.now();
+    readRpc('get_gvg_public_guild_profiles').then(r=>{if(Array.isArray(r.data)){profiles=r.data;const l=el('ann-list');if(l&&list.length)l.innerHTML=listHtml();}}).catch(()=>{});
     try{
       const [st,ls]=await Promise.all([db.rpc('get_my_gvg_announce_status'),db.rpc('get_gvg_announcements')]);
       if(st.error) throw st.error;
@@ -4656,8 +4665,9 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
     clearStatus('ann-status');
     if(msg.length<3) return showStatus('ann-status','error','Write at least 3 letters.');
     if(msg.length>status.max_len) return showStatus('ann-status','error',`Your rank allows ${status.max_len} letters (you wrote ${msg.length}).`);
+    if(/(.)\1{9,}/.test(msg)) return showStatus('ann-status','error','Do not repeat one character 10 times or more.');
     if(!OK_CHARS.test(msg)) return showStatus('ann-status','error','Use only English letters, numbers, spaces and . , ! ? - characters.');
-    if(/(http|www|\.(com|net|org|pk|gg|io|me|link|tk|ly|co)\b)/i.test(msg)||/[0-9]{7,}/.test(msg)) return showStatus('ann-status','error','Links and phone numbers are not allowed.');
+    if(/(http|www|\.(com|net|org|pk|gg|io|me|link|tk|ly|co)\b)/i.test(msg)||/[0-9]([ .-]?[0-9]){6,}/.test(msg)) return showStatus('ann-status','error','Links and phone numbers are not allowed.');
     const ok=await appConfirm(`Post this announcement for your guild?\n\n\u201c${msg}\u201d\n\nYou can post only one per week and it cannot be edited.`,{title:'Announce to everyone',confirmText:'POST IT'});
     if(!ok) return;
     busy=true;
@@ -4805,9 +4815,9 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
       +`<div class="gap-who"><div class="gap-logo">${safeLogo?`<img src="${escapeHtml(safeLogo)}" alt="" decoding="async" />`:'&#128737;&#65039;'}</div>`
       +`<div class="gap-name">${escapeHtml(a.guild_name)}</div>`
       +`<span class="rank-chip rc-crowned tier-${tier}"><span class="rc-top">${GVG_CROWN_SVG.repeat(tier)}</span>${NAMES[tier]}</span></div>`
-      +`<div class="gap-msg">${escapeHtml(a.message)}</div><i class="gap-bar"></i></div>`;
+      +`<div class="gap-msg${String(a.message).length>80?' long':''}">${escapeHtml(a.message)}</div><i class="gap-bar"></i></div>`;
     document.body.appendChild(layer);
-    const card=layer.firstElementChild,dur=Math.min(14000,6500+String(a.message).length*90);
+    const card=layer.firstElementChild,dur=Math.min(30000,6500+String(a.message).length*90);
     const rec={layer,done:false,timer:null,anim:null};
     cur=rec;
     layer.addEventListener('click',e=>{if(e.target===layer||(e.target.closest&&e.target.closest('.gap-x')))finish(rec);});
