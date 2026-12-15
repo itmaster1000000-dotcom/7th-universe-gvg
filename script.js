@@ -548,6 +548,7 @@ function openMemberSection(name){
     loadSectionCached('member:my-results',loadMyResultSubmissions,15000)
   ]);
   if(section==='ranking') setRankingMode(state.rankingMode || 'current-week');
+  if(section==='guess'&&window.gvgGuessOpen) window.gvgGuessOpen();
   if(section==='registered-guilds') loadSectionCached('member:registered-guilds',loadRegisteredGuilds,30000);
   if(section==='rules') loadRules();
   if((section==='challenges'||section==='results')&&state.user&&Date.now()-(state.guildFetchedAt||0)>60000) refreshBanState();
@@ -4029,7 +4030,7 @@ $('password-recovery-form').addEventListener('submit',async(e)=>{
 
 /* ===== v39: side menu (3 lines), Dashboard, Settings ===== */
 const MEMBER_SECTIONS={
-  'dashboard':'DASHBOARD','challenges':'CHALLENGES','results':'RESULTS','ranking':'RANKING',
+  'dashboard':'DASHBOARD','challenges':'CHALLENGES','results':'RESULTS','guess':'GUESS NUMBER','ranking':'RANKING',
   'guild-profiles':'ALL GUILDS','hall-of-fame':'HALL OF FAME','rules':'RULES & GUIDELINES','settings':'SETTINGS','about':'ABOUT'
 };
 const GUEST_SECTIONS=['guild-profiles','hall-of-fame','about'];
@@ -4253,9 +4254,13 @@ $('password-form')?.addEventListener('submit',handlePasswordChange);
     sentResult:[[1047,0,.08],[784,.09,.08],[1047,.18,.08],[1568,.27,.3]],
     error:[[196,0,.14],[147,.17,.32]],
     against:[[880,0,.1],[698,.12,.1],[880,.24,.1],[698,.36,.2]],
-    approved:[[659,0,.1],[880,.1,.1],[1319,.2,.35]]
+    approved:[[659,0,.1],[880,.1,.1],[1319,.2,.35]],
+    /* v53 Guess Number: wrong guess = rough buzzer, correct = rising fanfare, no chances left = sad falling notes */
+    guessWrong:[[233,0,.1],[165,.13,.26]],
+    guessRight:[[659,0,.1],[784,.1,.1],[988,.2,.1],[1319,.3,.14],[1568,.44,.5]],
+    guessLose:[[392,0,.16],[330,.18,.16],[262,.36,.16],[196,.54,.45]]
   };
-  const WAVE={error:['sawtooth','square',0.09,0.12]}; // [wave 1, wave 2, loudness, overtone mix] - the error buzzer sounds rougher than the chimes
+  const WAVE={error:['sawtooth','square',0.09,0.12],guessWrong:['sawtooth','square',0.1,0.14],guessLose:['triangle','sine',0.2,0.25]}; // [wave 1, wave 2, loudness, overtone mix] - the error buzzer sounds rougher than the chimes
   function tone(kind){
     if(!soundOn) return;
     const seq=NOTES[kind]; if(!seq) return;
@@ -4577,14 +4582,14 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
 
 /* ===== v50: GUILD ANNOUNCEMENTS (rank privilege) =====
    A guild that earned a RANK TITLE can post ONE short announcement per ranking week from its Dashboard:
-   Bronze 50 letters, Silver 100, Golden 150, Platinum 200, Diamond 300. Everybody who is logged in sees this week's
+   Bronze 10 letters, Silver 20, Golden 30, Platinum 40, Diamond 50. Everybody who is logged in sees this week's
    announcements on the Dashboard. The rules are enforced in the database (gvg_v50_announcements.sql); this file only
    draws the card and mirrors the rules so mistakes are caught before sending. */
 (function(){
   'use strict';
   const el=id=>document.getElementById(id);
   const TIERS={1:{name:'BRONZE',icon:'\u{1F949}'},2:{name:'SILVER',icon:'\u{1F948}'},3:{name:'GOLDEN',icon:'\u{1F947}'},4:{name:'PLATINUM',icon:'\u{1F4A0}'},5:{name:'DIAMOND',icon:'\u{1F48E}'}};
-  const LIMITS=[[1,50],[2,100],[3,150],[4,200],[5,300]];
+  const LIMITS=[[1,10],[2,20],[3,30],[4,40],[5,50]];
   const OK_CHARS=/^[A-Za-z0-9 .,!?'-]+$/;
   let status=null,list=[],busy=false,loadedAt=0;
 
@@ -4606,24 +4611,17 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
     if(!status.can_post){
       return `<div class="ann-locked"><b>&#9940; NOT AVAILABLE</b><span>Your guild cannot announce right now.</span></div>`;
     }
-    return `<form id="ann-form" novalidate><div class="ann-box"><div class="ann-head"><span class="rank-chip tier-${status.tier}">${t.icon} ${t.name}</span><small>UP TO ${status.max_len} LETTERS &bull; ONE PER WEEK</small></div>${ladderHtml(status.tier)}
-      <div class="ann-input"><textarea id="ann-text" rows="4" maxlength="${status.max_len}" spellcheck="false" autocapitalize="sentences" placeholder="Write your guild’s message" aria-label="Announcement text"></textarea><div class="ann-meter"><i id="ann-fill"></i></div><span id="ann-count">0/${status.max_len}</span></div>
+    return `<form id="ann-form" novalidate><div class="ann-box"><div class="ann-head"><span class="rank-chip tier-${status.tier}">${t.icon} ${t.name}</span><small>UP TO ${status.max_len} LETTERS &bull; ONE PER WEEK</small></div>
+      <div class="ann-input"><input id="ann-text" type="text" maxlength="${status.max_len}" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="Write your announcement" aria-label="Announcement text" /><span id="ann-count">0/${status.max_len}</span></div>
       <button id="ann-send" class="btn btn-gold" type="submit">&#128226; ANNOUNCE</button>
       <div id="ann-status" class="status"></div>
       <small class="ann-hint">English letters, numbers, spaces and . , ! ? - only. No links or phone numbers. It cannot be edited after posting.</small></div></form>`;
-  }
-  let profiles=[];
-  function logoHtml(name){
-    const n=normalizeGuild(name),p=[...(state.guildProfiles||[]),...profiles].find(x=>x.guild_logo_url&&normalizeGuild(x.guild_name_normalized||x.guild_name)===n);
-    const u=p?p.guild_logo_url:'';
-    return /^https?:\/\//i.test(u)?`<img src="${escapeHtml(u)}" alt="" loading="lazy">`:escapeHtml(String(name||'?').charAt(0));
   }
   function listHtml(){
     if(!list.length) return '<div class="empty">No announcements this week yet.</div>';
     return list.map(a=>{
       const t=TIERS[a.tier]||TIERS[1];
-      const r=Number(a.tier)||1;
-      return `<article class="ann-item tier-${r}${a.mine?' mine':''}"><div class="ann-top"><span class="ann-logo">${logoHtml(a.guild_name)}</span><div><b>${escapeHtml(a.guild_name)}</b><small>${escapeHtml(when(a.created_at))}</small></div><span class="rank-chip tier-${r}">${t.icon} ${t.name}</span></div><p>${escapeHtml(a.message)}</p></article>`;
+      return `<div class="ann-item tier-${Number(a.tier)||1}${a.mine?' mine':''}"><div class="ann-top"><b>${escapeHtml(a.guild_name)}</b><span class="rank-chip tier-${Number(a.tier)||1}">${t.icon} ${t.name}</span></div><p>${escapeHtml(a.message)}</p><small>${escapeHtml(when(a.created_at))}</small></div>`;
     }).join('');
   }
   function paint(){
@@ -4636,16 +4634,14 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
   }
   function updateCount(){
     const inp=el('ann-text'),cnt=el('ann-count'); if(!inp||!cnt) return;
-    const clean=inp.value.replace(/\n/g,' ').replace(/[\u2018\u2019]/g,"'").replace(/[^A-Za-z0-9 .,!?'-]/g,'');
+    const clean=inp.value.replace(/[^A-Za-z0-9 .,!?'-]/g,'');
     if(clean!==inp.value) inp.value=clean;
     cnt.textContent=`${inp.value.length}/${status?status.max_len:0}`;
-    const f=el('ann-fill'); if(f&&status) f.style.width=Math.min(100,inp.value.length*100/status.max_len)+'%';
   }
   async function load(force){
     if(!state.user||state.guest||!state.guild||state.guild.approval_status!=='approved') return;
     if(!force&&Date.now()-loadedAt<20000) return;
     loadedAt=Date.now();
-    readRpc('get_gvg_public_guild_profiles').then(r=>{if(Array.isArray(r.data)){profiles=r.data;const l=el('ann-list');if(l&&list.length)l.innerHTML=listHtml();}}).catch(()=>{});
     try{
       const [st,ls]=await Promise.all([db.rpc('get_my_gvg_announce_status'),db.rpc('get_gvg_announcements')]);
       if(st.error) throw st.error;
@@ -4665,9 +4661,8 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
     clearStatus('ann-status');
     if(msg.length<3) return showStatus('ann-status','error','Write at least 3 letters.');
     if(msg.length>status.max_len) return showStatus('ann-status','error',`Your rank allows ${status.max_len} letters (you wrote ${msg.length}).`);
-    if(/(.)\1{9,}/.test(msg)) return showStatus('ann-status','error','Do not repeat one character 10 times or more.');
     if(!OK_CHARS.test(msg)) return showStatus('ann-status','error','Use only English letters, numbers, spaces and . , ! ? - characters.');
-    if(/(http|www|\.(com|net|org|pk|gg|io|me|link|tk|ly|co)\b)/i.test(msg)||/[0-9]([ .-]?[0-9]){6,}/.test(msg)) return showStatus('ann-status','error','Links and phone numbers are not allowed.');
+    if(/(http|www|\.(com|net|org|pk|gg|io|me|link|tk|ly|co)\b)/i.test(msg)||/[0-9]{7,}/.test(msg)) return showStatus('ann-status','error','Links and phone numbers are not allowed.');
     const ok=await appConfirm(`Post this announcement for your guild?\n\n\u201c${msg}\u201d\n\nYou can post only one per week and it cannot be edited.`,{title:'Announce to everyone',confirmText:'POST IT'});
     if(!ok) return;
     busy=true;
@@ -4815,9 +4810,9 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
       +`<div class="gap-who"><div class="gap-logo">${safeLogo?`<img src="${escapeHtml(safeLogo)}" alt="" decoding="async" />`:'&#128737;&#65039;'}</div>`
       +`<div class="gap-name">${escapeHtml(a.guild_name)}</div>`
       +`<span class="rank-chip rc-crowned tier-${tier}"><span class="rc-top">${GVG_CROWN_SVG.repeat(tier)}</span>${NAMES[tier]}</span></div>`
-      +`<div class="gap-msg${String(a.message).length>80?' long':''}">${escapeHtml(a.message)}</div><i class="gap-bar"></i></div>`;
+      +`<div class="gap-msg">${escapeHtml(a.message)}</div><i class="gap-bar"></i></div>`;
     document.body.appendChild(layer);
-    const card=layer.firstElementChild,dur=Math.min(30000,6500+String(a.message).length*90);
+    const card=layer.firstElementChild,dur=Math.min(14000,6500+String(a.message).length*90);
     const rec={layer,done:false,timer:null,anim:null};
     cur=rec;
     layer.addEventListener('click',e=>{if(e.target===layer||(e.target.closest&&e.target.closest('.gap-x')))finish(rec);});
@@ -4845,4 +4840,236 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
   document.addEventListener('visibilitychange',()=>{hold();if(!document.hidden){pump();check(false);}});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur)finish(cur);});
   setTimeout(()=>check(false),5000);
+})();
+
+
+/* ===== v53: GUESS NUMBER (daily mini game) =====
+   Each leader plays ONE game a day (the day changes at 10:00 AM). The leader picks a range (1-100 = 5 chances,
+   1-500 = 8, 1-1000 = 10) and guesses the secret number. A wrong guess plays a buzzer and says TOO BIG or TOO SMALL;
+   a correct guess gives the guild +3 points. After the game a countdown shows when the next one opens.
+   The secret number, the one-game-a-day rule and the points all live in the database (gvg_v53_guess_number.sql);
+   this file only draws the screen. The WhatsApp message is sent by the bridge when the game ends. */
+(function(){
+  'use strict';
+  const el=id=>document.getElementById(id);
+  const RANGES=[{max:100,tries:5,tag:'EASY'},{max:500,tries:8,tag:'MEDIUM'},{max:1000,tries:10,tag:'HARD'}];
+  const reduced=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch{return false;}};
+  const tone=k=>{try{if(window.gvgPlayTone)window.gvgPlayTone(k);}catch{}};
+  const pad=n=>String(n).padStart(2,'0');
+  let st=null,busy=false,tick=null,resetAt=0,picked=0,floats=[];
+
+  async function call(name,args){
+    const {data,error}=await db.rpc(name,args||{});
+    if(error) throw error;
+    return data;
+  }
+  const one=d=>Array.isArray(d)?d[0]:d;
+  const setState=d=>{st=one(d);resetAt=Date.now()+(Number(st&&st.reset_in)||0)*1000;};
+
+  /* ---------- pieces of the screen ---------- */
+  function digitsHtml(max,guess,cls){
+    const n=String(max).length,s=guess?String(guess):'';
+    let cells='';
+    for(let i=0;i<n;i++){const ch=s?(s.length>=n-i?s[s.length-(n-i)]:''):'?';cells+=`<span class="gn-dg">${ch}</span>`;}
+    return `<div class="gn-digits ${cls||''}" id="gn-digits">${cells}</div>`;
+  }
+  function chipsHtml(g){
+    const list=Array.isArray(g.guesses)?g.guesses:[];
+    if(!list.length) return '';
+    return `<div class="gn-history">${list.map((x,i)=>{
+      const k=x.h==='correct'?'ok':x.h==='high'?'hi':'lo';
+      const t=x.h==='correct'?'&#10004; RIGHT':x.h==='high'?'&#9660; BIG':'&#9650; SMALL';
+      return `<span class="gn-chip ${k}">#${i+1} &middot; ${Number(x.n)} &middot; ${t}</span>`;
+    }).join('')}</div>`;
+  }
+  function pipsHtml(g){
+    let s='';for(let i=0;i<g.max_tries;i++)s+=`<i class="gn-pip${i<g.tries_used?' off':''}"></i>`;
+    return `<div class="gn-pips" aria-label="${g.tries_left} chances left">${s}</div><div class="gn-left">${g.tries_left} OF ${g.max_tries} CHANCES LEFT</div>`;
+  }
+  function introHtml(){
+    return `<div class="gn-arena" id="gn-arena"><div class="gn-pickhead">CHOOSE YOUR RANGE</div>
+      <div class="gn-tiles">${RANGES.map(r=>`<button type="button" class="gn-tile${picked===r.max?' sel':''}" data-range="${r.max}"><b>1 - ${r.max}</b><span>${r.tries} CHANCES</span><i>${r.tag}</i></button>`).join('')}</div>
+      <button id="gn-start" class="btn btn-gold gn-start" type="button"${picked?'':' disabled'}>START GAME</button>
+      <div id="gn-status" class="status"></div>
+      <div class="gn-rules">One game per leader every day. A new day starts at 10:00 AM.<br>Correct guess = <b>+3 points</b>. Wrong = nothing. Bad luck, try next time!</div></div>`;
+  }
+  function playHtml(g){
+    const last=g.guesses&&g.guesses.length?g.guesses[g.guesses.length-1]:null;
+    const cls=last?(last.h==='high'?'hi':'lo'):'';
+    const hint=!last?'Type a number and press GUESS.'
+      :last.h==='high'?`&#128315; TOO BIG! ${Number(last.n)} is a BIG number. Try a smaller one.`
+      :`&#128316; TOO SMALL! ${Number(last.n)} is a SMALL number. Try a bigger one.`;
+    return `<div class="gn-arena" id="gn-arena"><div class="gn-range">SECRET NUMBER &middot; 1 - ${g.range}</div>
+      ${digitsHtml(g.range,last&&last.n,cls)}
+      <div class="gn-hint ${cls}" id="gn-hint">${hint}</div>
+      ${pipsHtml(g)}
+      <form id="gn-form" class="gn-form" novalidate>
+        <input id="gn-input" type="number" inputmode="numeric" min="1" max="${g.range}" step="1" placeholder="1 - ${g.range}" autocomplete="off" />
+        <button id="gn-go" class="btn btn-gold" type="submit">GUESS</button>
+      </form>
+      <div id="gn-status" class="status"></div>${chipsHtml(g)}</div>`;
+  }
+  function doneHtml(g){
+    const won=g.status==='won',last=g.guesses&&g.guesses.length?g.guesses[g.guesses.length-1]:null;
+    return `<div class="gn-arena gn-done ${won?'gn-win':'gn-lose'}" id="gn-arena">
+      <div class="gn-big">${won?'&#129395; YOU GOT IT!':'&#128148; BAD LUCK!'}</div>
+      ${won?digitsHtml(g.range,last&&last.n,'ok'):''}
+      <div class="gn-note">${won?(Number(g.points)>0?'+3 POINTS ADDED TO YOUR GUILD &#128293;':'RIGHT NUMBER!'):'Try next time.'}</div>
+      <div class="gn-timer"><small>NEXT GAME IN</small><b id="gn-clock">--:--:--</b><small>A new day starts every morning at 10:00 AM</small></div>
+      ${chipsHtml(g)}</div>`;
+  }
+
+  function render(){
+    const body=el('gn-body');if(!body)return;
+    stopTick();
+    if(!st){body.innerHTML='<div class="empty">Loading...</div>';return;}
+    const g=st.game;
+    if(!g){body.innerHTML=introHtml();return;}
+    if(g.status==='active'){body.innerHTML=playHtml(g);return;}
+    body.innerHTML=doneHtml(g);
+    startTick();
+  }
+
+  /* ---------- countdown to the next 10:00 AM ---------- */
+  function stopTick(){if(tick){clearInterval(tick);tick=null;}}
+  function startTick(){
+    stopTick();
+    const paint=()=>{
+      const c=el('gn-clock');
+      if(!c||state.memberSection!=='guess'){stopTick();return;}
+      const s=Math.max(0,Math.round((resetAt-Date.now())/1000));
+      c.textContent=`${pad(Math.floor(s/3600))}:${pad(Math.floor((s%3600)/60))}:${pad(s%60)}`;
+      if(s<=0){stopTick();load();}
+    };
+    paint();tick=setInterval(paint,1000);
+  }
+
+  /* ---------- effects (Web Animations: the site switches CSS animations off to stay light) ---------- */
+  function floatBtns(){
+    floats.forEach(a=>{try{a.cancel();}catch{}});floats=[];
+    if(reduced())return;
+    ['gn-btn-top','gn-btn-today'].forEach((id,i)=>{
+      const b=el(id);if(!b||typeof b.animate!=='function')return;
+      floats.push(b.animate([
+        {transform:'translateY(0)'},{transform:'translateY(-5px)',offset:.25},{transform:'translateY(0)',offset:.5},
+        {transform:'translateY(3px)',offset:.62},{transform:'translateY(-3px)',offset:.72},{transform:'translateY(3px)',offset:.82},{transform:'translateY(0)'}
+      ],{duration:2200,delay:i*500,iterations:Infinity,easing:'ease-in-out'}));
+    });
+  }
+  function shake(){
+    const a=el('gn-arena');if(!a||reduced()||typeof a.animate!=='function')return;
+    a.animate([{transform:'translateX(0)'},{transform:'translateX(-9px)'},{transform:'translateX(8px)'},{transform:'translateX(-6px)'},{transform:'translateX(4px)'},{transform:'translateX(0)'}],{duration:380,easing:'ease-out'});
+  }
+  function confetti(){
+    if(reduced())return;
+    const layer=document.createElement('div');layer.className='gn-confetti';
+    const em=['\u{1F389}','\u2728','\u{1F973}','\u{1F525}','\u2B50','\u{1F38A}'];
+    for(let i=0;i<22;i++){
+      const s=document.createElement('i');s.textContent=em[i%em.length];s.style.left=(Math.random()*94)+'%';layer.appendChild(s);
+      if(typeof s.animate==='function')s.animate([
+        {transform:'translateY(0) rotate(0deg)',opacity:1},
+        {transform:`translateY(${innerHeight+50}px) rotate(${Math.round(Math.random()*540-270)}deg)`,opacity:.9}
+      ],{duration:1500+Math.random()*1300,delay:Math.random()*350,easing:'cubic-bezier(.3,.1,.6,1)',fill:'forwards'});
+    }
+    document.body.appendChild(layer);setTimeout(()=>layer.remove(),3400);
+  }
+
+  /* ---------- actions ---------- */
+  async function load(){
+    try{
+      setState(await call('get_my_gvg_guess_state'));
+      render();
+    }catch(error){
+      const b=el('gn-body');
+      if(b)b.innerHTML=`<div class="empty">${escapeHtml(humanizeError(error))}</div>`;
+    }
+  }
+  async function startGame(){
+    if(busy||!picked)return;
+    busy=true;setBusy('gn-start',true,'STARTING');
+    try{
+      setState(await call('start_my_gvg_guess',{p_range:picked}));
+      picked=0;render();tone('sentChallenge');
+      setTimeout(()=>{const i=el('gn-input');if(i)i.focus();},60);
+    }catch(error){
+      if(el('gn-status'))showStatus('gn-status','error',humanizeError(error));
+      tone('error');
+      if(/already played|no game|game is finished/i.test(String(error&&error.message)))load();
+    }finally{busy=false;if(el('gn-start'))setBusy('gn-start',false,'START GAME');}
+  }
+  async function submitGuess(e){
+    e.preventDefault();
+    if(busy||!st||!st.game)return;
+    const inp=el('gn-input'),n=Number(inp&&inp.value),max=st.game.range;
+    clearStatus('gn-status');
+    if(!inp||!inp.value.trim()||!Number.isInteger(n)||n<1||n>max){
+      showStatus('gn-status','error',`Enter a whole number from 1 to ${max}.`);tone('error');return;
+    }
+    busy=true;setBusy('gn-go',true,'...');
+    try{
+      const d=one(await call('guess_my_gvg_number',{p_guess:n}));
+      setState(d);
+      const hint=d&&d.last&&d.last.hint,status=st.game&&st.game.status;
+      render();
+      if(hint==='correct'){tone('guessRight');confetti();}
+      else if(status==='lost'){tone('guessLose');shake();}
+      else{tone('guessWrong');shake();}
+      if(status==='active')setTimeout(()=>{const i=el('gn-input');if(i)i.focus();},60);
+    }catch(error){
+      if(el('gn-status'))showStatus('gn-status','error',humanizeError(error));
+      tone('error');
+      if(/finished|no game|start a game/i.test(String(error&&error.message)))load();
+    }finally{busy=false;if(el('gn-go'))setBusy('gn-go',false,'GUESS');}
+  }
+
+  /* ---------- TOP 10 and TODAY lists ---------- */
+  const avatar=(logo,name)=>`<span class="gn-av">${/^https?:\/\//i.test(logo||'')?`<img src="${escapeHtml(logo)}" alt="" loading="lazy" decoding="async" />`:'&#128737;&#65039;'}</span>`;
+  function modal(title,sub){
+    openModal(`<div class="modal-head"><div><div class="kicker">${sub}</div><h3>${title}</h3></div><button class="close-btn" type="button" data-action="close-modal" aria-label="Back">&#8592; BACK</button></div><div id="gn-modal-body"><div class="empty">Loading...</div></div>`);
+  }
+  async function openTop(){
+    modal('TOP 10 GUILDS','Guess Number &middot; most correct guesses');
+    try{
+      const rows=await call('get_gvg_guess_top10');
+      const b=el('gn-modal-body');if(!b)return;
+      const medals=['\u{1F947}','\u{1F948}','\u{1F949}'];
+      b.innerHTML=Array.isArray(rows)&&rows.length
+        ?`<div class="gn-list">${rows.map(r=>`<div class="gn-row r${Number(r.rank)<=3?Number(r.rank):0}"><span class="gn-rk">${medals[Number(r.rank)-1]||('#'+Number(r.rank))}</span>${avatar(r.logo,r.guild)}<span class="gn-gn">${escapeHtml(r.guild)}</span><span class="gn-ct"><b>${Number(r.correct)}</b>CORRECT<br>of ${Number(r.played)} played</span></div>`).join('')}</div>`
+        :'<div class="empty">No correct guesses yet. Be the first on the list!</div>';
+    }catch(error){const b=el('gn-modal-body');if(b)b.innerHTML=`<div class="empty">${escapeHtml(humanizeError(error))}</div>`;}
+  }
+  async function openToday(){
+    modal('TODAY','Guess Number &middot; since 10:00 AM');
+    try{
+      const rows=await call('get_gvg_guess_today');
+      const b=el('gn-modal-body');if(!b)return;
+      const list=Array.isArray(rows)?rows:[];
+      if(!list.length){b.innerHTML='<div class="empty">Nobody has played yet today.</div>';return;}
+      const grp=(key,cls,title,extra)=>{
+        const items=list.filter(x=>x.status===key);
+        if(!items.length)return '';
+        return `<div class="gn-grp ${cls}">${title} (${items.length})</div><div class="gn-list">${items.map(x=>`<div class="gn-row">${avatar(x.logo,x.guild)}<span class="gn-gn">${escapeHtml(x.guild)}</span><span class="gn-ct"><b>${Number(x.tries)}/${Number(x.max)}</b>${extra} &middot; 1-${Number(x.range)}</span></div>`).join('')}</div>`;
+      };
+      const c=n=>list.filter(x=>x.status===n).length;
+      b.innerHTML=`<div class="gn-sum"><span style="color:#7ff0b8">&#9989; ${c('won')} CORRECT</span><span style="color:#ff8da0">&#10060; ${c('lost')} WRONG</span><span style="color:#ffd24a">&#127918; ${c('active')} PLAYING</span></div>`
+        +grp('won','ok','&#9989; GUESSED RIGHT','TRIES')+grp('lost','bad','&#10060; GUESSED WRONG','TRIES')+grp('active','live','&#127918; PLAYING NOW','TRIES');
+    }catch(error){const b=el('gn-modal-body');if(b)b.innerHTML=`<div class="empty">${escapeHtml(humanizeError(error))}</div>`;}
+  }
+
+  /* ---------- wiring ---------- */
+  document.addEventListener('click',e=>{
+    const t=e.target;if(!t||!t.closest)return;
+    const tile=t.closest('.gn-tile');
+    if(tile){
+      picked=Number(tile.dataset.range)||0;tone('challenge');
+      document.querySelectorAll('.gn-tile').forEach(x=>x.classList.toggle('sel',x===tile));
+      const s=el('gn-start');if(s)s.disabled=!picked;
+      return;
+    }
+    if(t.closest('#gn-start')){startGame();return;}
+    if(t.closest('#gn-btn-top')){openTop();return;}
+    if(t.closest('#gn-btn-today')){openToday();return;}
+  });
+  document.addEventListener('submit',e=>{if(e.target&&e.target.id==='gn-form')submitGuess(e);});
+  window.gvgGuessOpen=function(){picked=0;floatBtns();load();};
 })();
