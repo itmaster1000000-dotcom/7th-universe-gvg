@@ -54,16 +54,63 @@ if(SB_PROXY_URL){
   if(cached){sbRoute=cached;}
   else{sbRouteReady=(async()=>{const ok=await sbProbeDirect();sbSetRoute(ok?'direct':'proxy');})().catch(()=>{});}
 }
-async function sbFetch(input,init){
-  if(!SB_PROXY_URL)return fetch(input,init);
-  if(sbRouteReady){try{await sbRouteReady;}catch{}}
-  if(sbRoute==='proxy')return fetch(sbToProxy(input),init);
+/* v54: flaky mobile networks. A request that fails at network level ("Failed to fetch") is sent again for requests that are
+   safe to repeat (reads, refreshing the login, read-only database functions); on the last try the other road is used
+   (direct <-> backup server). Anything that changes data is never sent twice by this code. Safe requests also get a time
+   limit, so a hanging connection fails and retries instead of waiting forever. */
+const sbSleep=ms=>new Promise(r=>setTimeout(r,ms));
+function sbReqInfo(input,init){
+  const url=typeof input==='string'?input:(input instanceof URL?input.href:(input&&input.url)||'');
+  const method=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();
+  return {url,method};
+}
+function sbRetrySafe(input,init){
+  const {url,method}=sbReqInfo(input,init);
+  if(method==='GET'||method==='HEAD')return true;
+  if(url.includes('/auth/v1/token?grant_type=refresh_token'))return true;
+  return /\/rest\/v1\/rpc\/(get_|guest_read|search_)/.test(url);
+}
+function sbTimeoutMs(input,init,safe){
+  if(safe)return 15000;
+  return sbReqInfo(input,init).url.includes('/auth/v1/token?grant_type=password')?20000:0;
+}
+function sbTimer(input,init,ms){
+  if(!ms||typeof AbortController==='undefined'||!(typeof input==='string'||input instanceof URL))return null;
+  const ctl=new AbortController(),outer=init&&init.signal;
+  if(outer){if(outer.aborted)ctl.abort();else outer.addEventListener('abort',()=>ctl.abort(),{once:true});}
+  let fired=false;
+  const timer=setTimeout(()=>{fired=true;ctl.abort();},ms);
+  return {init:{...(init||{}),signal:ctl.signal},clear:()=>clearTimeout(timer),fired:()=>fired&&!(outer&&outer.aborted)};
+}
+async function sbAttempt(input,init,forceProxy){
+  if(forceProxy||sbRoute==='proxy')return fetch(sbToProxy(input),init);
   try{return await fetch(input,init);}
   catch(error){
     if(!(error instanceof TypeError)||(init&&init.signal&&init.signal.aborted))throw error;
     if(await sbProbeDirect())throw error;           // Supabase is reachable: this was a different problem
     sbSetRoute('proxy');
     return fetch(sbToProxy(input),init);
+  }
+}
+const SB_RETRY_WAITS=[400,1400];
+async function sbFetch(input,init){
+  if(!SB_PROXY_URL)return fetch(input,init);
+  if(sbRouteReady){try{await sbRouteReady;}catch{}}
+  const safe=sbRetrySafe(input,init);
+  for(let i=0;;i++){
+    const t=sbTimer(input,init,sbTimeoutMs(input,init,safe));
+    try{
+      const res=await sbAttempt(input,t?t.init:init,safe&&i===SB_RETRY_WAITS.length&&sbRoute==='direct');
+      if(t)t.clear();
+      return res;
+    }catch(error){
+      if(t)t.clear();
+      const timedOut=Boolean(t&&t.fired());
+      const stopped=Boolean(init&&init.signal&&init.signal.aborted);
+      const netFail=timedOut||error instanceof TypeError;
+      if(!safe||stopped||!netFail||i>=SB_RETRY_WAITS.length)throw timedOut?new TypeError('Failed to fetch'):error;
+      await sbSleep(SB_RETRY_WAITS[i]);
+    }
   }
 }
 // logos and proof screenshots are public files on supabase.co: while the proxy is used they are loaded through it
@@ -351,7 +398,12 @@ function formatWeekRange(startValue){
 function showStatus(id,type,message){ const el=$(id); if(!el) return; el.className=`status show ${type}`; el.textContent=message; if(type==='error'&&(id==='challenge-status'||id==='result-status')&&window.gvgPlayTone) window.gvgPlayTone('error'); }
 function clearStatus(id){ const el=$(id); if(!el) return; el.className='status'; el.textContent=''; }
 function setBusy(buttonId,busy,label){ let btn=$(buttonId); if(btn?.tagName==='FORM') btn=btn.querySelector('button[type=submit]'); if(!btn) return; btn.disabled=busy; if(busy) btn.dataset.oldText=btn.textContent; btn.textContent=busy?'PLEASE WAIT…':(label||btn.dataset.oldText||'SUBMIT'); }
+function isNetworkError(error){
+  const m=String((error&&(error.message||error.error_description))||error||'');
+  return Boolean(error&&error.name==='AuthRetryableFetchError')||/failed to fetch|networkerror when attempting|network request failed|load failed|fetch failed/i.test(m);
+}
 function humanizeError(error){
+  if(isNetworkError(error)&&!/captcha/i.test(String((error&&error.message)||''))) return 'Network problem: the server could not be reached. Check your internet, wait a few seconds and try again. Your login is not lost.';
   let msg=String(error?.message || error?.error_description || error || 'Unknown error').trim().replace(/^(Error:\s*)/i,'');
   msg=msg.replace(/^[A-Z][A-Z0-9_]{2,}:\s*/,'');
   if(/captcha/i.test(msg)){
@@ -698,8 +750,9 @@ function formatWeekLabel(value){
 
 async function loadMyGuild(){
   if(!state.user){state.guild=null;return;}
+  state.guildNetFail=false;
   const {data,error}=await db.rpc('get_my_gvg_guild');
-  if(error){ console.error(error); state.guild=null; return; }
+  if(error){ console.error(error); state.guild=null; state.guildNetFail=isNetworkError(error); return; }
   state.guild=Array.isArray(data)?(data[0]||null):data;
   state.guildFetchedAt=Date.now();
 }
@@ -927,6 +980,21 @@ async function handleVerifyResend(){
   }
 }
 
+/* v54: login calls are repeated (with a fresh security-check token each time) when the network drops or the security check hiccups. */
+async function authRetry(makeCall,statusId){
+  const waits=[900,2200];
+  for(let i=0;;i++){
+    let res;
+    try{res=await makeCall();}catch(error){res={data:null,error};}
+    const err=res&&res.error;
+    if(!err)return res;
+    const net=isNetworkError(err);
+    const cap=/captcha/i.test(String(err.message||''))&&i===0&&lastCaptchaError!=='script-blocked'&&!CAPTCHA_CONFIG_ERRORS.test(lastCaptchaError);
+    if(!(net||cap)||i>=waits.length)return res;
+    if(statusId)showStatus(statusId,'info',net?`Network is slow. Trying again (${i+2}/${waits.length+1})...`:'Security check is slow. Trying again...');
+    await sbSleep(waits[i]);
+  }
+}
 async function handleLogin(e){
   e.preventDefault();
   clearStatus('login-status');
@@ -942,12 +1010,14 @@ async function handleLogin(e){
   try{
     setBusy('login-form',true,'LOGIN TO GVG');
 
-    const {data,error}=await db.auth.signInWithPassword({email,password,options:{captchaToken:await getCaptchaToken('login')}});
+    const {data,error}=await authRetry(async()=>db.auth.signInWithPassword({email,password,options:{captchaToken:await getCaptchaToken('login')}}),'login-status');
     if(error) throw error;
 
     state.user=data.user;
+    stopSessionWatcher();
     clearSectionCache('member:');
     await loadMyGuild();
+    if(state.guildNetFail) throw new Error('Failed to fetch');
     await completePendingRegistration();
     await enterMember({skipGuildReload:true});
   }catch(error){
@@ -1816,7 +1886,13 @@ async function handleLogout(){cacheClear('rpc:');try{await db.auth.signOut();}ca
 
 /* ------------------------- ADMIN ------------------------- */
 async function isAdmin(){
-  const {data,error}=await adminDb.rpc('is_gvg_admin'); if(error){console.error(error);return false;} return Boolean(data);
+  for(let i=0;i<3;i++){
+    const {data,error}=await adminDb.rpc('is_gvg_admin');
+    if(!error) return Boolean(data);
+    if(!isNetworkError(error)||i===2){console.error(error);return false;}
+    await sbSleep(700*(i+1));
+  }
+  return false;
 }
 function setAdminPanel(loggedIn){
   if(loggedIn&&window.gvgDotsKick)window.gvgDotsKick();
@@ -1832,7 +1908,7 @@ async function handleAdminLogin(e){
   showStatus('admin-login-status','info','Checking admin account…');
   setBusy('admin-login-submit',true,'LOGIN AS ADMIN');
   try{
-    const {data,error}=await adminDb.auth.signInWithPassword({email,password,options:{captchaToken:await getCaptchaToken('admin')}});
+    const {data,error}=await authRetry(async()=>adminDb.auth.signInWithPassword({email,password,options:{captchaToken:await getCaptchaToken('admin')}}),'admin-login-status');
     if(error)throw error;
     const ok=await isAdmin();
     if(!ok){
@@ -1855,7 +1931,7 @@ async function handleAdminLogin(e){
   }
 }
 async function restoreAdmin(){
-  const {data:{session}}=await adminDb.auth.getSession();
+  const {data:{session}}=await getSessionPatient(adminDb,ADMIN_SESSION_KEY);
   if(!session){
     state.adminUser=null;
     state.adminOk=false;
@@ -2107,7 +2183,7 @@ async function handleModeratorLogin(e){
   if(!email||!password)return showStatus('moderator-login-status','error','Moderator email and password are required.');
   setBusy('moderator-login-submit',true,'LOGIN AS MODERATOR');
   try{
-    const {data,error}=await moderatorDb.auth.signInWithPassword({email,password,options:{captchaToken:await getCaptchaToken('moderator')}});
+    const {data,error}=await authRetry(async()=>moderatorDb.auth.signInWithPassword({email,password,options:{captchaToken:await getCaptchaToken('moderator')}}),'moderator-login-status');
     if(error)throw error;
     const ok=await isModerator();
     if(!ok){await moderatorDb.auth.signOut();throw new Error('This account is not an active moderator. Admin accounts use the separate Admin Access button.');}
@@ -2120,7 +2196,7 @@ async function handleModeratorLogin(e){
   finally{setBusy('moderator-login-submit',false,'LOGIN AS MODERATOR');}
 }
 async function restoreModerator(){
-  const {data:{session}}=await moderatorDb.auth.getSession();
+  const {data:{session}}=await getSessionPatient(moderatorDb,MODERATOR_SESSION_KEY);
   if(!session){state.moderatorUser=null;state.moderatorOk=false;setModeratorPanel(false);return;}
   state.moderatorUser=session.user;state.moderatorOk=await isModerator();
   clearSectionCache('moderator:');
@@ -4302,12 +4378,85 @@ $('password-form')?.addEventListener('submit',handlePasswordChange);
   setTimeout(sheenTick,1200);
 })();
 
+/* ===== v54: a saved login is NOT lost when the network fails =====
+   supabase-js answers "no session" when the login token is old and the refresh request fails on a bad network. The old code
+   then showed the login page although nobody logged out (and the next login attempt failed with "Failed to fetch").
+   Now: the saved login is kept, the refresh is tried again quietly, and if the network is still down a small bar says
+   "reconnecting" and keeps trying (also when the phone comes online again) until the account opens by itself. */
+const LEADER_SESSION_KEY='7th-universe-guild-session-v2',ADMIN_SESSION_KEY='7th-universe-admin-session-v2',MODERATOR_SESSION_KEY='7th-universe-moderator-session-v1';
+function hasStoredSession(key){try{return !!localStorage.getItem(key);}catch{return false;}}
+async function getSessionPatient(client,storageKey){
+  let r;
+  try{r=await client.auth.getSession();}catch(error){r={data:{session:null},error};}
+  for(const wait of [900,2000]){
+    if(r.data.session||!hasStoredSession(storageKey))break;
+    await sbSleep(wait);
+    try{r=await client.auth.getSession();}catch(error){r={data:{session:null},error};}
+  }
+  return r;
+}
+function showConnBanner(message){
+  let b=document.getElementById('gvg-conn');
+  if(!message){if(b)b.remove();return;}
+  if(!b){
+    b=document.createElement('div');b.id='gvg-conn';b.className='gvg-conn';
+    b.innerHTML='<span id="gvg-conn-text"></span><button type="button" id="gvg-conn-retry">RETRY NOW</button>';
+    document.body.appendChild(b);
+    document.getElementById('gvg-conn-retry').addEventListener('click',()=>{clearTimeout(sessionWatch);sessionWatch=null;sessionRetryNow();});
+  }
+  document.getElementById('gvg-conn-text').textContent=message;
+}
+async function startMemberFromSession(session){
+  state.user=session.user;clearSectionCache('member:');
+  await loadMyGuild();
+  if(state.guildNetFail) return false;
+  await completePendingRegistration();
+  await enterMember({skipGuildReload:true});
+  syncRegisterNav();
+  return true;
+}
+let sessionWatch=null,sessionWatchWait=3000,sessionWatchBound=false;
+async function sessionRetryNow(){
+  clearTimeout(sessionWatch);sessionWatch=null;
+  if(!hasStoredSession(LEADER_SESSION_KEY)){stopSessionWatcher();return;}
+  showConnBanner('Reconnecting to your account...');
+  let ok=false;
+  try{
+    const {data:{session}}=await db.auth.getSession();
+    if(session) ok=await startMemberFromSession(session);
+  }catch(error){console.warn('Reconnect failed:',error);}
+  if(ok||!hasStoredSession(LEADER_SESSION_KEY)){stopSessionWatcher();return;}
+  state.user=null;state.guild=null;
+  sessionWatchWait=Math.min(sessionWatchWait*1.6,20000);
+  showConnBanner('Connection problem. Your login is saved. Trying again...');
+  sessionWatch=setTimeout(sessionRetryNow,sessionWatchWait);
+}
+function startSessionWatcher(){
+  if(sessionWatch) return;
+  sessionWatchWait=3000;
+  showConnBanner('Connection problem. Your login is saved. Reconnecting...');
+  sessionWatch=setTimeout(sessionRetryNow,sessionWatchWait);
+  if(!sessionWatchBound){
+    sessionWatchBound=true;
+    const soon=()=>{if(sessionWatch){clearTimeout(sessionWatch);sessionWatch=setTimeout(sessionRetryNow,250);}};
+    window.addEventListener('online',soon);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)soon();});
+  }
+}
+function stopSessionWatcher(){clearTimeout(sessionWatch);sessionWatch=null;showConnBanner('');}
+
 (async function boot(){
   renderRules();renderWeaponSkillChoices();
   const linkCodeAtBoot=linkBootCode(); // WhatsApp link  <site>/?c=CODE
-  const {data:{session}}=await db.auth.getSession();
-  if(session){state.user=session.user;clearSectionCache('member:');await loadMyGuild();await completePendingRegistration();await enterMember({skipGuildReload:true});syncRegisterNav();}
-  else{state.user=null;state.guild=null;syncRegisterNav();openView('public');await restoreGuest();if(linkCodeAtBoot)showRegisterGate();}
+  const {data:{session}}=await getSessionPatient(db,LEADER_SESSION_KEY);
+  let entered=false;
+  if(session){clearSectionCache('member:');entered=await startMemberFromSession(session);}
+  if(!entered){
+    const saved=Boolean(session)||hasStoredSession(LEADER_SESSION_KEY);
+    state.user=null;state.guild=null;syncRegisterNav();openView('public');await restoreGuest();
+    if(linkCodeAtBoot&&!saved)showRegisterGate();
+    if(saved)startSessionWatcher();   // saved login but no connection yet: keep trying in the background
+  }
   await restoreAdmin();
   if(window.gvgSplashHide) window.gvgSplashHide();
 })();

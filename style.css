@@ -1587,3 +1587,7 @@ h3,.hub-name,.ranking-view-head h4,.app-dialog-title,.moderator-guild-name{text-
 .gn-sum{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px}
 .gn-sum span{padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);font:900 11px/1 var(--f-body);letter-spacing:.08em}
 @media(max-width:360px){.gn-dg{width:46px;height:62px;font-size:36px}.gn-fab{min-width:94px;font-size:11px}}
+
+/* ===== v54: "reconnecting" bar (saved login, bad network) ===== */
+.gvg-conn{position:fixed;left:10px;right:10px;bottom:14px;z-index:2147482000;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;border:1px solid var(--line-gold);background:rgba(20,8,12,.96);color:var(--gold-100);font:700 12.5px/1.35 var(--f-body);box-shadow:0 8px 24px rgba(0,0,0,.6)}
+.gvg-conn button{flex:0 0 auto;min-height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--gold-300);background:rgba(233,196,106,.12);color:var(--gold-100);font:800 11px/1 var(--f-body);letter-spacing:.08em;cursor:pointer}
