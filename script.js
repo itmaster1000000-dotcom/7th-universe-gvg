@@ -174,7 +174,7 @@ const TURNSTILE_SITE_KEY = '0x4AAAAAAFe8LmQSp9rTt1lB';
 const captchaWidgets = {};
 const captchaPending = {};
 
-function waitForTurnstile(timeoutMs = 7000) {
+function waitForTurnstile(timeoutMs = 12000) {
   return new Promise(resolve => {
     const started = Date.now();
     (function check() {
@@ -197,55 +197,85 @@ function ensureCaptchaBox(key) {
   return box;
 }
 
+/* v56: a small note appears when the security check takes longer than usual (so nobody thinks the page is stuck) */
+function showCaptchaHint(on) {
+  let h = document.getElementById('gvg-cap-hint');
+  if (!on) { if (h) h.remove(); return; }
+  if (h) return;
+  h = document.createElement('div');
+  h.id = 'gvg-cap-hint'; h.className = 'gvg-conn';
+  h.style.bottom = '70px';
+  h.textContent = 'Security check is running... please wait. If a box appears, tap it.';
+  document.body.appendChild(h);
+}
+
 let lastCaptchaError='';
 const CAPTCHA_CONFIG_ERRORS=/^110[0-9]{3}$/; // wrong site key / website address not allowed: waiting cannot fix these
+
+/* One try. A NEW widget is built every time: re-using one widget for a second token (sign-in check, then sign-up)
+   is what made the check hang on iPhone Safari ("code timeout"). */
+function runCaptchaOnce(ts, key, timeoutMs) {
+  const box = ensureCaptchaBox(key);
+  if (captchaWidgets[key] !== undefined) {
+    try { ts.remove(captchaWidgets[key]); } catch {}
+    delete captchaWidgets[key];
+    box.innerHTML = '';
+  }
+  return new Promise(resolve => {
+    let done = false, errTimer = null;
+    const finish = value => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer); clearTimeout(errTimer);
+      box.classList.remove('gvg-captcha-interactive');
+      delete captchaPending[key];
+      resolve(value);
+    };
+    const timer = setTimeout(() => { lastCaptchaError = lastCaptchaError || 'timeout'; finish(undefined); }, timeoutMs);
+    /* Turnstile retries by itself after most errors; a token that arrives within 12 seconds still wins. */
+    const fail = code => {
+      lastCaptchaError = String(code || 'error');
+      if (CAPTCHA_CONFIG_ERRORS.test(lastCaptchaError)) return finish(undefined);
+      if (!errTimer) errTimer = setTimeout(() => finish(undefined), 12000);
+    };
+    captchaPending[key] = { finish, fail };
+    captchaWidgets[key] = ts.render(box, {
+      sitekey: TURNSTILE_SITE_KEY,
+      execution: 'execute',
+      appearance: 'interaction-only',
+      theme: 'dark',
+      retry: 'auto',
+      'retry-interval': 4000,
+      callback: token => captchaPending[key] && captchaPending[key].finish(token),
+      'error-callback': code => { captchaPending[key] && captchaPending[key].fail(code); return true; },
+      'timeout-callback': () => { lastCaptchaError = 'expired'; captchaPending[key] && captchaPending[key].finish(undefined); },
+      'before-interactive-callback': () => box.classList.add('gvg-captcha-interactive'),
+      'after-interactive-callback': () => box.classList.remove('gvg-captcha-interactive')
+    });
+    ts.execute(captchaWidgets[key]);
+  });
+}
+
 async function getCaptchaToken(key) {
   lastCaptchaError='';
+  const hintTimer = setTimeout(() => showCaptchaHint(true), 7000);
   try {
     const ts = await waitForTurnstile();
     if (!ts) { lastCaptchaError='script-blocked'; return undefined; }
-    const box = ensureCaptchaBox(key);
-    return await new Promise(resolve => {
-      let done = false, errTimer = null;
-      const finish = value => {
-        if (done) return;
-        done = true;
-        clearTimeout(timer); clearTimeout(errTimer);
-        box.classList.remove('gvg-captcha-interactive');
-        delete captchaPending[key];
-        resolve(value);
-      };
-      const timer = setTimeout(() => { lastCaptchaError = lastCaptchaError || 'timeout'; finish(undefined); }, 40000);
-      /* Turnstile retries by itself after most errors; a token that arrives within 12 seconds still wins. */
-      const fail = code => {
-        lastCaptchaError = String(code || 'error');
-        if (CAPTCHA_CONFIG_ERRORS.test(lastCaptchaError)) return finish(undefined);
-        if (!errTimer) errTimer = setTimeout(() => finish(undefined), 12000);
-      };
-      captchaPending[key] = { finish, fail };
-      if (captchaWidgets[key] === undefined) {
-        captchaWidgets[key] = ts.render(box, {
-          sitekey: TURNSTILE_SITE_KEY,
-          execution: 'execute',
-          appearance: 'interaction-only',
-          theme: 'dark',
-          retry: 'auto',
-          'retry-interval': 4000,
-          callback: token => captchaPending[key] && captchaPending[key].finish(token),
-          'error-callback': code => { captchaPending[key] && captchaPending[key].fail(code); return true; },
-          'timeout-callback': () => { lastCaptchaError = 'expired'; captchaPending[key] && captchaPending[key].finish(undefined); },
-          'before-interactive-callback': () => box.classList.add('gvg-captcha-interactive'),
-          'after-interactive-callback': () => box.classList.remove('gvg-captcha-interactive')
-        });
-      } else {
-        ts.reset(captchaWidgets[key]);
-      }
-      ts.execute(captchaWidgets[key]);
-    });
+    for (let attempt = 0; attempt < 2; attempt++) {     // a second, fresh try before giving up
+      lastCaptchaError = '';
+      const token = await runCaptchaOnce(ts, key, attempt === 0 ? 25000 : 30000);
+      if (token) return token;
+      if (CAPTCHA_CONFIG_ERRORS.test(lastCaptchaError)) break;
+    }
+    return undefined;
   } catch (error) {
     console.warn('CAPTCHA could not run:', error);
     lastCaptchaError = 'exception';
     return undefined;
+  } finally {
+    clearTimeout(hintTimer);
+    showCaptchaHint(false);
   }
 }
 
@@ -601,6 +631,7 @@ function openMemberSection(name){
   ]);
   if(section==='ranking') setRankingMode(state.rankingMode || 'current-week');
   if(section==='guess'&&window.gvgGuessOpen) window.gvgGuessOpen();
+  if(section==='report'&&window.gvgReportOpen) window.gvgReportOpen();
   if(section==='registered-guilds') loadSectionCached('member:registered-guilds',loadRegisteredGuilds,30000);
   if(section==='rules') loadRules();
   if((section==='challenges'||section==='results')&&state.user&&Date.now()-(state.guildFetchedAt||0)>60000) refreshBanState();
@@ -626,7 +657,7 @@ function cacheClear(prefix=''){try{Object.keys(localStorage).filter(k=>k.startsW
 const RULES_DEFAULT=[
  {key:'community',title:'COMMUNITY RULES',body:'- A guild can play a maximum of 10 matches per day.\n- Right after you win a match, submit your result screenshot from the Results section.\n- A win earns +3 points and a loss costs -1 point.\n- Submitting old results (from a previous day) against new challenges is strictly not allowed.\n- One challenge can be played against one guild only.'},
  {key:'match',title:'IN-GAME RULES',body:'- Roofing is not allowed.\n- Reviving is not allowed.\n- Two-tap is not allowed.\n- Zone packing is not allowed.\n- More than one match per day against the same guild is not allowed.\n- IDs below level 30 are not allowed.\n- BO3 matches are not allowed.\n- An outsider player (not from the guild) is not allowed.\n- PC is not allowed unless both guilds agree.\n- Abusive language is not allowed.\n- One player cannot play for two guilds.\n- Panel users are not allowed.\n- Both guilds must follow the information given in the challenge.\n- Making accusations without proof is not allowed.\nNOTE: Raise any complaint right after the match. Complaints made one day later will not be accepted.'},
- {key:'website',title:'WEBSITE INSTRUCTIONS',body:'- REGISTER: create your leader account with your guild name, contact number, email and password. Enter the verification code sent to your email and wait for Admin approval.\n- DASHBOARD: your guild logo, week points, rank, match record, champion titles, badges, team roster and main rival are shown here.\n- POST A CHALLENGE: open Challenges > MY CHALLENGE, choose the match time, allowed weapons, PC mode and active skills, then post it.\n- CHALLENGE TIME: new challenges can be posted from 10:00 AM until 11:59 PM Pakistan time. At 12:00 AM no new challenge is allowed.\n- DAILY CYCLE: the day resets at 10:00 AM. An old challenge stays result-eligible until 9:59 AM of the next cycle.\n- ACCEPT A CHALLENGE: open Challenges > LIVE CHALLENGES and tap the WhatsApp button on a challenge to chat privately with that guild leader and fix the match.\n- RESULT TIME: submit the result right after the match from Results > MY RESULTS. Choose the challenge, enter winner, loser and score, and upload one clear screenshot. Either guild may submit.\n- RESULT REVIEW: the Admin checks every result. An approved win earns +3 points and a loss costs -1 point.\n- LIVE RESULTS: Results > LIVE RESULTS shows the approved matches of this week. Use the SUN to SAT buttons to see each day.\n- WEEKLY RESET: the week runs from Sunday 10:00 AM to the next Sunday 10:00 AM (Pakistan time). Old result screenshots are cleared automatically every week; scores and points stay.\n- RANKING: Current Week, Week Highest Points and All Weeks rankings are available in the Ranking section.\n- SETTINGS: change your guild logo, guild name (needs Admin approval), UID, contact number, password and team list from Settings.\nNOTE: For any problem or suggestion contact the Admin on WhatsApp: +92 309 8970483'}
+ {key:'website',title:'WEBSITE INSTRUCTIONS',body:'- REGISTER: create your leader account with your guild name, contact number, email and password. Enter the verification code sent to your email and wait for Admin approval.\n- DASHBOARD: your guild logo, week points, rank, match record, champion titles, badges, guild members and main rival are shown here.\n- POST A CHALLENGE: open Challenges > MY CHALLENGE, choose the match time, allowed weapons, PC mode and active skills, then post it.\n- CHALLENGE TIME: new challenges can be posted from 10:00 AM until 11:59 PM Pakistan time. At 12:00 AM no new challenge is allowed.\n- DAILY CYCLE: the day resets at 10:00 AM. An old challenge stays result-eligible until 9:59 AM of the next cycle.\n- ACCEPT A CHALLENGE: open Challenges > LIVE CHALLENGES and tap the WhatsApp button on a challenge to chat privately with that guild leader and fix the match.\n- RESULT TIME: submit the result right after the match from Results > MY RESULTS. Choose the challenge, enter winner, loser and score, and upload one clear screenshot. Either guild may submit.\n- RESULT REVIEW: the Admin checks every result. An approved win earns +3 points and a loss costs -1 point.\n- LIVE RESULTS: Results > LIVE RESULTS shows the approved matches of this week. Use the SUN to SAT buttons to see each day.\n- WEEKLY RESET: the week runs from Sunday 10:00 AM to the next Sunday 10:00 AM (Pakistan time). Old result screenshots are cleared automatically every week; scores and points stay.\n- RANKING: Current Week, Week Highest Points and All Weeks rankings are available in the Ranking section.\n- SETTINGS: change your guild logo, guild name (needs Admin approval), UID, contact number, password and guild members from Settings.\nNOTE: For any problem or suggestion contact the Admin on WhatsApp: +92 309 8970483'}
 ];
 function rulesBodyHtml(body){
   return String(body||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(line=>{
@@ -995,6 +1026,38 @@ async function authRetry(makeCall,statusId){
     await sbSleep(waits[i]);
   }
 }
+/* ===== v56: one device at a time =====
+   After a password login the website asks the database to delete every OTHER login session of the account
+   (claim_my_gvg_session). Every phone then asks every ~25 seconds whether its own session still exists
+   (get_my_gvg_session_ok); when it does not, that phone logs out and says why. */
+async function claimSingleSession(){
+  for(let i=0;i<3;i++){
+    try{
+      const {error}=await db.rpc('claim_my_gvg_session');
+      if(!error) return true;
+      if(!isNetworkError(error)){console.warn('Could not claim the session:',error.message);return false;}
+    }catch(error){console.warn('Could not claim the session:',error);}
+    await sbSleep(600*(i+1));
+  }
+  return false;
+}
+let kickingOut=false;
+async function handleKickedOut(){
+  if(kickingOut||!state.user) return;
+  kickingOut=true;
+  try{await db.auth.signOut({scope:'local'});}catch(error){console.warn(error);}
+  state.user=null;state.guild=null;
+  try{clearSectionCache('member:');syncRegisterNav();openView('public');}catch{}
+  setTimeout(()=>{showStatus('login-status','info','You were logged out because this account was opened on another device. Login again to use it here.');kickingOut=false;},350);
+}
+async function checkSingleSession(){
+  if(!state.user||document.hidden||kickingOut) return;
+  try{
+    const {data,error}=await db.rpc('get_my_gvg_session_ok');
+    if(error||data!==false) return;      // network trouble or an old database: never log anybody out by mistake
+    await handleKickedOut();
+  }catch{}
+}
 async function handleLogin(e){
   e.preventDefault();
   clearStatus('login-status');
@@ -1015,6 +1078,7 @@ async function handleLogin(e){
 
     state.user=data.user;
     stopSessionWatcher();
+    await claimSingleSession();            // this device is now the only one logged in
     clearSectionCache('member:');
     await loadMyGuild();
     if(state.guildNetFail) throw new Error('Failed to fetch');
@@ -1118,6 +1182,7 @@ async function handleRegister(e){
 
     if(!loginResult.error){
       state.user=loginResult.data.user;
+      await claimSingleSession();
       await loadMyGuild();
 
       if(state.guild){
@@ -1947,6 +2012,7 @@ async function restoreAdmin(){
 async function refreshAdmin(){
   if(!state.adminOk)return;
   $('admin-session-label').textContent=`${state.adminUser?.email||''} • Admin session active`;
+  if(window.gvgAdminReportsBadge) window.gvgAdminReportsBadge();
   // Admin data is fetched only for the visible section via openAdminSection().
 }
 function guildStatusLabel(g){ if(g.is_banned || (g.ban_until&&new Date(g.ban_until)>new Date()))return 'BANNED'; return String(g.approval_status||'').toUpperCase(); }
@@ -2144,7 +2210,7 @@ function weeklyDayDefinitions(weekStart){
 
 function openAdminSection(name){
   closeModal();
-  const section=['guilds','name-changes','results','ban','trophies','rules'].includes(name)?name:'guilds';
+  const section=['guilds','name-changes','results','ban','trophies','rules','reports'].includes(name)?name:'guilds';
   if(window.gvgAdminDotSeen)window.gvgAdminDotSeen(section);
   document.querySelectorAll('.admin-panel-view').forEach(el=>{
     const active=el.id===`admin-section-${section}`;
@@ -2158,6 +2224,7 @@ function openAdminSection(name){
   });
   if(section==='guilds') loadSectionCached('admin:guilds',loadAdminGuilds,15000);
   if(section==='name-changes') loadSectionCached('admin:name-changes',loadAdminGuildNameChangeRequests,15000);
+  if(section==='reports'&&window.gvgAdminReportsLoad) window.gvgAdminReportsLoad();
   if(section==='results') loadSectionCached('admin:results',loadAdminResults,10000);
   if(section==='ban') loadSectionCached('admin:bans',loadBans,15000);
   if(section==='trophies') loadSectionCached('admin:trophies',loadHofAdmin,20000);
@@ -3168,7 +3235,7 @@ async function submitGuildTitle(e){
   finally{ setBusy('guild-title-save',false,'SAVE TITLE'); }
 }
 
-/* ===== v1.10: Guild section switch, team roster, guild code, guest access, profile extras ===== */
+/* ===== v1.10: Guild section switch, guild members, guild code, guest access, profile extras ===== */
 const READ_CACHE_TTL={get_gvg_public_guild_profiles:5*60*1000,get_gvg_badges_v2:15*60*1000,get_gvg_hof_settings:15*60*1000,get_gvg_hall_of_fame_years:15*60*1000,get_gvg_hall_of_fame:10*60*1000,get_gvg_guild_roster:10*60*1000,get_gvg_guild_rival:10*60*1000};
 async function readRpc(name,args){
   const ttl=READ_CACHE_TTL[name];
@@ -3215,11 +3282,12 @@ async function loadMyRoster(){
     const {data,error}=await db.rpc('get_my_gvg_roster');
     if(error) throw error;
     state.myRoster=(Array.isArray(data)?data[0]:data)||{};
+    try{const u=await db.rpc('get_my_gvg_roster_uids');state.myRosterUids=(!u.error&&Array.isArray(u.data))?u.data.map(x=>String(x||'')):[];}catch{state.myRosterUids=[];}
     renderRosterForm();
   }catch(error){ console.error('Roster load failed:',error); showStatus('guild-roster-status','error',humanizeError(error)); }
 }
 function updateRosterCount(){
-  const n=[...document.querySelectorAll('#roster-grid input')].filter(i=>i.value.trim()).length;
+  const n=[...document.querySelectorAll('#roster-grid [data-roster-slot]')].filter(i=>i.value.trim()).length;
   const c=$('roster-count'); if(c) c.textContent=`${n} / 10`;
 }
 function renderRosterForm(){
@@ -3228,35 +3296,68 @@ function renderRosterForm(){
   const members=Array.isArray(r.members)?r.members:[];
   const locked=r.can_change===false;
   if(!grid.children.length){
-    grid.innerHTML=Array.from({length:10},(_,i)=>`<label class="roster-slot"><span>${i+1}</span><input type="text" maxlength="24" data-roster-slot="${i}" placeholder="Member ${i+1}" autocomplete="off" /></label>`).join('');
+    grid.innerHTML=Array.from({length:10},(_,i)=>`<div class="roster-slot"><span>${i+1}</span><input type="text" maxlength="24" data-roster-slot="${i}" placeholder="Player ${i+1} name" autocomplete="off" /><input class="roster-uid" type="text" inputmode="numeric" maxlength="15" data-roster-uid="${i}" placeholder="UID (optional)" autocomplete="off" /></div>`).join('');
     grid.addEventListener('input',updateRosterCount);
   }
-  grid.querySelectorAll('input').forEach((el,i)=>{el.value=members[i]||'';el.disabled=locked;});
-  const save=$('guild-roster-save'); if(save) save.disabled=locked;
+  const uids=Array.isArray(state.myRosterUids)?state.myRosterUids:[];
+  const hasUids=uids.some(u=>String(u||'').trim());
+  const uidFree=locked&&!hasUids&&members.length>0;       // locked list, but no UID saved yet: UIDs can still be added once
+  grid.querySelectorAll('[data-roster-slot]').forEach((el,i)=>{el.value=members[i]||'';el.disabled=locked;});
+  grid.querySelectorAll('[data-roster-uid]').forEach((el,i)=>{el.value=uids[i]||'';el.disabled=locked&&!uidFree?true:(locked&&i>=members.length);});
+  const save=$('guild-roster-save');
+  if(save){save.disabled=locked&&!uidFree;save.textContent=uidFree?'SAVE UIDs':'SAVE MEMBERS';}
   const note=$('roster-lock-note');
-  if(note) note.textContent=locked
-    ? `Team list is locked until ${formatDateTime(r.next_change_at)} (7-day rule).`
-    : (members.length?'You can change the list now. After saving, it is locked for 7 days.':'Your first list is saved immediately. After saving, it is locked for 7 days.');
+  if(note) note.textContent=uidFree
+    ? `Member names are locked until ${formatDateTime(r.next_change_at)}. You can add the players' UIDs now (one time).`
+    : locked
+    ? `Members list is locked until ${formatDateTime(r.next_change_at)} (7-day rule).`
+    : (members.length?'You can change the list now. After saving, it is locked for 7 days. A UID helps to recognise a player even after he changes his name.':'Your first list is saved immediately. After saving, it is locked for 7 days. A UID helps to recognise a player even after he changes his name.');
   const codeNote=$('guild-code-current');
   if(codeNote) codeNote.textContent=r.code?`Current guild code: ${r.code}`:'No code set yet. Guests cannot enter until you set one.';
   updateRosterCount();
 }
 async function submitRoster(e){
   e.preventDefault(); clearStatus('guild-roster-status');
-  if(!guildApproved()) return showStatus('guild-roster-status','error','Only an approved, active guild can submit a team list.');
-  const names=[...document.querySelectorAll('#roster-grid input')].map(i=>i.value.trim()).filter(Boolean);
-  if(!names.length) return showStatus('guild-roster-status','error','Add at least 1 team member.');
+  if(!guildApproved()) return showStatus('guild-roster-status','error','Only an approved, active guild can submit a members list.');
+  const r=state.myRoster||{};
+  const lockedNow=r.can_change===false;
+  const slots=[...document.querySelectorAll('#roster-grid [data-roster-slot]')];
+  const uidInputs=[...document.querySelectorAll('#roster-grid [data-roster-uid]')];
+  const names=[],uids=[];
+  for(let i=0;i<slots.length;i++){
+    const n=slots[i].value.trim(),u=(uidInputs[i]?.value||'').replace(/\s+/g,'');
+    if(!n){ if(u) return showStatus('guild-roster-status','error',`Slot ${i+1}: write the player name for this UID.`); continue; }
+    if(u&&!/^[0-9]{5,15}$/.test(u)) return showStatus('guild-roster-status','error',`${n}: the UID must be 5 to 15 digits (numbers only).`);
+    names.push(n);uids.push(u);
+  }
+  if(!names.length) return showStatus('guild-roster-status','error','Add at least 1 guild member.');
   if(names.some(n=>n.length<2||n.length>24)) return showStatus('guild-roster-status','error','Each name must be 2 to 24 characters.');
-  const ok=await appConfirm('Save this team list?\n\nAfter saving you cannot change it for 7 days.',{title:'Save team list',confirmText:'SAVE TEAM LIST'});
+  const filled=uids.filter(Boolean);
+  if(new Set(filled).size!==filled.length) return showStatus('guild-roster-status','error','Every player needs a different UID.');
+  const hadUids=(state.myRosterUids||[]).some(x=>String(x||'').trim());
+  const ok=await appConfirm(lockedNow
+      ?'Save these UIDs?\n\nYou can add UIDs only once while the members list is locked.'
+      :'Save this members list?\n\nAfter saving you cannot change it for 7 days.',
+    {title:lockedNow?'Save UIDs':'Save members',confirmText:lockedNow?'SAVE UIDs':'SAVE MEMBERS'});
   if(!ok) return;
   try{
     setBusy('guild-roster-save',true,'SAVING');
-    const {error}=await db.rpc('save_my_gvg_roster',{p_members:names});
-    if(error) throw error;
+    if(!lockedNow){
+      const {error}=await db.rpc('save_my_gvg_roster',{p_members:names});
+      if(error) throw error;
+    }else if(names.length!==(Array.isArray(r.members)?r.members.length:0)){
+      throw new Error('The member names are locked. Only UIDs can be added now.');
+    }
+    let uidProblem='';
+    if(filled.length||hadUids){
+      try{const u=await db.rpc('save_my_gvg_roster_uids',{p_uids:uids});if(u.error)throw u.error;}
+      catch(uidError){uidProblem=humanizeError(uidError);}
+    }
     await loadMyRoster();
-    showStatus('guild-roster-status','ok','Team list saved. It is locked for the next 7 days.');
+    if(uidProblem) showStatus('guild-roster-status','error',(lockedNow?'':'Members list saved, but the UIDs were not saved: ')+uidProblem);
+    else showStatus('guild-roster-status','ok',lockedNow?'UIDs saved.':'Members list saved. It is locked for the next 7 days.');
   }catch(error){ showStatus('guild-roster-status','error',humanizeError(error)); }
-  finally{ setBusy('guild-roster-save',false,'SAVE TEAM LIST'); }
+  finally{ setBusy('guild-roster-save',false,'SAVE MEMBERS'); renderRosterForm(); }
 }
 async function submitGuildCode(e){
   e.preventDefault(); clearStatus('guild-code-status');
@@ -3315,13 +3416,14 @@ async function fillGuildProfileExtras(norm){
   const host=$('modal'); if(!host||!norm) return;
   host.insertAdjacentHTML('beforeend','<div id="pp-extras" class="pp-extras"><div class="hint">Loading team and rival...</div></div>');
   const safe=p=>Promise.resolve(p).catch(error=>({data:null,error}));
-  const [rosterRes,rivalRes]=await Promise.all([safe(readRpc('get_gvg_guild_roster',{p_norm:norm})),safe(readRpc('get_gvg_guild_rival',{p_norm:norm}))]);
+  const [rosterRes,rivalRes,uidRes]=await Promise.all([safe(readRpc('get_gvg_guild_roster',{p_norm:norm})),safe(readRpc('get_gvg_guild_rival',{p_norm:norm})),safe(db.rpc('get_gvg_guild_roster_uids',{p_norm:norm}))]);
   const box=$('pp-extras'); if(!box) return;
+  const uidList=Array.isArray(uidRes.data)?uidRes.data.map(x=>String(x||'')):[];
   const roster=Array.isArray(rosterRes.data)?rosterRes.data[0]:rosterRes.data;
   const members=Array.isArray(roster?.members)?roster.members:[];
   const rival=Array.isArray(rivalRes.data)?rivalRes.data[0]:rivalRes.data;
   let html='';
-  html+=`<div class="pp-block"><h4>TEAM ROSTER${members.length?` • ${members.length}`:''}</h4>${members.length?`<ol class="pp-roster">${members.map((n,i)=>`<li><span class="n">${i+1}</span><b>${escapeHtml(n)}</b></li>`).join('')}</ol>`:'<div class="hint">The leader has not submitted a team list yet.</div>'}</div>`;
+  html+=`<div class="pp-block"><h4>GUILD MEMBERS${members.length?` • ${members.length}`:''}</h4>${members.length?`<ol class="pp-roster">${members.map((n,i)=>`<li><span class="n">${i+1}</span><b>${escapeHtml(n)}</b>${/^[0-9]{5,15}$/.test(uidList[i]||'')?`<small class="pp-uid">UID ${escapeHtml(uidList[i])}</small>`:''}</li>`).join('')}</ol>`:'<div class="hint">The leader has not added the guild members yet.</div>'}</div>`;
   if(rival&&Number(rival.matches)>=2){
     html+=`<div class="pp-block"><h4>MAIN RIVAL</h4><div class="pp-rival">${guildAvatarMarkup(rival,true)}<div class="pp-rival-main"><div class="pp-rival-name">${escapeHtml(rival.guild_name||'')}</div><div class="pp-rival-meta">${Number(rival.matches)} matches played • ${Number(rival.wins)} won • ${Number(rival.losses)} lost</div></div></div></div>`;
   }else{
@@ -4107,7 +4209,7 @@ $('password-recovery-form').addEventListener('submit',async(e)=>{
 /* ===== v39: side menu (3 lines), Dashboard, Settings ===== */
 const MEMBER_SECTIONS={
   'dashboard':'DASHBOARD','challenges':'CHALLENGES','results':'RESULTS','guess':'GUESS NUMBER','ranking':'RANKING',
-  'guild-profiles':'ALL GUILDS','hall-of-fame':'HALL OF FAME','rules':'RULES & GUIDELINES','settings':'SETTINGS','about':'ABOUT'
+  'guild-profiles':'ALL GUILDS','hall-of-fame':'HALL OF FAME','report':'REPORT','rules':'RULES & GUIDELINES','settings':'SETTINGS','about':'ABOUT'
 };
 const GUEST_SECTIONS=['guild-profiles','hall-of-fame','about'];
 
@@ -4184,14 +4286,15 @@ async function loadDashboardTeamAndRival(){
   const roster=$('dash-roster'),rivalBox=$('dash-rival'),count=$('dash-roster-count');
   const norm=normalizeGuild(state.guild?.guild_name_normalized||state.guild?.guild_name||'');
   const safe=x=>Promise.resolve(x).catch(error=>({data:null,error}));
-  const [rosterRes,rivalRes]=await Promise.all([safe(db.rpc('get_my_gvg_roster')),safe(readRpc('get_gvg_guild_rival',{p_norm:norm}))]);
+  const [rosterRes,rivalRes,uidRes]=await Promise.all([safe(db.rpc('get_my_gvg_roster')),safe(readRpc('get_gvg_guild_rival',{p_norm:norm})),safe(db.rpc('get_my_gvg_roster_uids'))]);
+  const uidList=Array.isArray(uidRes.data)?uidRes.data.map(x=>String(x||'')):[];
   if(roster){
     const r=(Array.isArray(rosterRes.data)?rosterRes.data[0]:rosterRes.data)||{};
     const members=Array.isArray(r.members)?r.members.filter(Boolean):[];
     if(count) count.textContent=String(members.length);
     roster.innerHTML=members.length
-      ?`<ol class="pp-roster dash-roster-list">${members.map((n,i)=>`<li><span class="n">${i+1}</span><b>${escapeHtml(n)}</b></li>`).join('')}</ol>`
-      :'<div class="empty">No team list yet. Add your players in <button type="button" class="link-btn" data-member-section="settings">SETTINGS</button>.</div>';
+      ?`<ol class="pp-roster dash-roster-list">${members.map((n,i)=>`<li><span class="n">${i+1}</span><b>${escapeHtml(n)}</b>${/^[0-9]{5,15}$/.test(uidList[i]||'')?`<small class="pp-uid">UID ${escapeHtml(uidList[i])}</small>`:''}</li>`).join('')}</ol>`
+      :'<div class="empty">No guild members yet. Add your players in <button type="button" class="link-btn" data-member-section="settings">SETTINGS</button>.</div>';
   }
   if(rivalBox){
     const rv=Array.isArray(rivalRes.data)?rivalRes.data[0]:rivalRes.data;
@@ -5040,7 +5143,7 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
       <div class="gn-tiles">${RANGES.map(r=>`<button type="button" class="gn-tile${picked===r.max?' sel':''}" data-range="${r.max}"><b>1 - ${r.max}</b><span>${r.tries} CHANCES</span><i>${r.tag}</i></button>`).join('')}</div>
       <button id="gn-start" class="btn btn-gold gn-start" type="button"${picked?'':' disabled'}>START GAME</button>
       <div id="gn-status" class="status"></div>
-      <div class="gn-rules">One game per leader every day. A new day starts at 10:00 AM.<br>Correct guess = <b>+3 points</b>. Wrong = nothing. Bad luck, try next time!</div></div>`;
+      <div class="gn-rules">One game per leader every day. A new day starts at 10:00 AM.<br>Correct guess = <b>+1 point</b>. Wrong = nothing. Bad luck, try next time!</div></div>`;
   }
   function playHtml(g){
     const last=g.guesses&&g.guesses.length?g.guesses[g.guesses.length-1]:null;
@@ -5063,7 +5166,7 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
     return `<div class="gn-arena gn-done ${won?'gn-win':'gn-lose'}" id="gn-arena">
       <div class="gn-big">${won?'&#129395; YOU GOT IT!':'&#128148; BAD LUCK!'}</div>
       ${won?digitsHtml(g.range,last&&last.n,'ok'):''}
-      <div class="gn-note">${won?(Number(g.points)>0?'+3 POINTS ADDED TO YOUR GUILD &#128293;':'RIGHT NUMBER!'):'Try next time.'}</div>
+      <div class="gn-note">${won?(Number(g.points)>0?'+1 POINT ADDED TO YOUR GUILD &#128293;':'RIGHT NUMBER!'):'Try next time.'}</div>
       <div class="gn-timer"><small>NEXT GAME IN</small><b id="gn-clock">--:--:--</b><small>A new day starts every morning at 10:00 AM</small></div>
       ${chipsHtml(g)}</div>`;
   }
@@ -5221,4 +5324,202 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
   });
   document.addEventListener('submit',e=>{if(e.target&&e.target.id==='gn-form')submitGuess(e);});
   window.gvgGuessOpen=function(){picked=0;floatBtns();load();};
+})();
+
+
+/* ===== v56: ask every ~25 seconds whether this phone is still the logged-in one ===== */
+(function(){
+  const run=()=>{if(!document.hidden)checkSingleSession();};
+  setInterval(run,25000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(run,600);});
+  window.addEventListener('online',()=>setTimeout(run,800));
+  setTimeout(run,5000);
+})();
+
+
+/* ===== v55: REPORT A GUILD =====
+   Leader side: a form (own guild, WhatsApp number, guild reported, 500 characters, one screenshot) and a list of my reports.
+   Admin side: the REPORTS panel with VIEW SCREENSHOT and COMPLETE. While a report is open the database refuses to
+   approve any result between the two guilds (trigger in gvg_v55_reports.sql). COMPLETE first deletes the screenshot from
+   Storage (so the free storage space is given back), then marks the report completed. */
+(function(){
+  'use strict';
+  const el=id=>document.getElementById(id);
+  const BUCKET='report-proofs';
+  let busy=false,namesAt=0;
+
+  async function call(client,name,args){
+    const {data,error}=await client.rpc(name,args||{});
+    if(error) throw error;
+    return data;
+  }
+
+  /* ---------- leader: form + my reports ---------- */
+  function fillForm(){
+    const g=state.guild||{};
+    const a=el('rp-guild');if(a)a.value=g.guild_name||'';
+    const c=el('rp-contact');if(c&&!c.value)c.value=g.contact||g.contact_number||'';
+  }
+  async function loadNames(){
+    if(Date.now()-namesAt<60000)return;
+    try{
+      const rows=await call(db,'get_gvg_report_guild_names');
+      const dl=el('rp-guild-list');
+      if(dl&&Array.isArray(rows)){dl.innerHTML=rows.map(n=>`<option value="${escapeHtml(n)}"></option>`).join('');namesAt=Date.now();}
+    }catch(error){console.warn('Guild names could not load:',error);}
+  }
+  function mineHtml(r){
+    const done=r.status==='completed';
+    return `<div class="rp-item"><div class="rp-item-top"><b>AGAINST: ${escapeHtml(r.against)}</b><span class="rp-chip ${done?'done':'open'}">${done?'COMPLETED':'OPEN'}</span></div>`
+      +`<div class="rp-item-meta">${escapeHtml(formatDateTime(r.created_at))}</div><div class="rp-item-text">${escapeHtml(r.details)}</div></div>`;
+  }
+  async function loadMine(){
+    const box=el('rp-list');if(!box)return;
+    try{
+      const rows=await call(db,'get_my_gvg_reports');
+      box.innerHTML=Array.isArray(rows)&&rows.length?rows.map(mineHtml).join(''):'<div class="empty">You have not sent any report yet.</div>';
+    }catch(error){box.innerHTML=`<div class="empty">${escapeHtml(humanizeError(error))}</div>`;}
+  }
+  async function submit(e){
+    e.preventDefault();
+    if(busy)return;
+    clearStatus('rp-status');
+    const target=(el('rp-target').value||'').trim().replace(/\s+/g,' ');
+    const contact=(el('rp-contact').value||'').trim();
+    const details=(el('rp-details').value||'').trim();
+    const file=el('rp-proof').files&&el('rp-proof').files[0];
+    if(!target)return showStatus('rp-status','error','Choose the guild you are reporting.');
+    if(!/^[0-9+\-\s]{10,20}$/.test(contact))return showStatus('rp-status','error','Enter a valid WhatsApp number.');
+    if(details.length<10)return showStatus('rp-status','error','Write at least 10 characters about the problem.');
+    if(!file)return showStatus('rp-status','error','Add one screenshot as proof.');
+    if(!/^image\/(jpeg|png|webp)$/i.test(file.type))return showStatus('rp-status','error','The proof must be a JPG, PNG or WEBP image.');
+    const sure=await appConfirm(`Send this report against ${target}?\n\nUntil the Admin completes it, no result between your guild and ${target} can be approved.`,{title:'Send report',confirmText:'SEND REPORT'});
+    if(!sure)return;
+    busy=true;setBusy('rp-form',true,'SENDING');
+    let path='';
+    try{
+      showStatus('rp-status','info','Uploading the screenshot...');
+      const image=await compressImageForStorage(file,{maxDimension:1400,targetBytes:700*1024,qualities:[0.82,0.74,0.66]});
+      path=`${state.user.id}/${crypto.randomUUID()}.${getUploadImageExtension(image)}`;
+      const up=await db.storage.from(BUCKET).upload(path,image,{upsert:false,contentType:image.type||file.type,cacheControl:'3600'});
+      if(up.error)throw up.error;
+      await call(db,'submit_gvg_report',{p_reported_guild:target,p_contact:contact,p_details:details,p_proof_path:path});
+      path='';
+      el('rp-form').reset();fillForm();count();
+      showStatus('rp-status','ok','Report sent. The Admin will check it.');
+      tone('sentResult');
+      loadMine();
+    }catch(error){
+      if(path){try{await db.storage.from(BUCKET).remove([path]);}catch{}}   // never leave an unused screenshot behind
+      showStatus('rp-status','error',humanizeError(error));
+      tone('error');
+    }finally{busy=false;setBusy('rp-form',false,'SUBMIT REPORT');}
+  }
+  const tone=k=>{try{if(window.gvgPlayTone)window.gvgPlayTone(k);}catch{}};
+  function count(){const d=el('rp-details'),c=el('rp-count');if(d&&c)c.textContent=`${d.value.length} / 500`;}
+  window.gvgReportOpen=function(){fillForm();count();loadNames();loadMine();};
+
+  /* ---------- admin: reports panel ---------- */
+  let rows=[];
+  function cardHtml(r){
+    const open=r.status==='open',id=escapeHtml(r.id),num=String(r.reporter_contact||'').replace(/\D/g,'');
+    return `<div class="rp-item rp-admin ${open?'open':'done'}"><div class="rp-item-top"><span class="rp-chip ${open?'open':'done'}">${open?'OPEN &middot; BLOCKING RESULTS':'COMPLETED'}</span><span class="rp-item-meta">${escapeHtml(formatDateTime(open?r.created_at:(r.completed_at||r.created_at)))}</span></div>`
+      +`<div class="rp-pair"><span><small>REPORTER</small><b>${escapeHtml(r.reporter_guild)}</b></span><span class="rp-vs">VS</span><span><small>REPORTED</small><b>${escapeHtml(r.reported_guild)}</b></span></div>`
+      +`<div class="rp-item-meta">WhatsApp: ${num?`<a href="https://wa.me/${num}" target="_blank" rel="noopener">+${num}</a>`:'-'}</div>`
+      +`<div class="rp-item-text">${escapeHtml(r.details)}</div>`
+      +(open?`<div class="rp-actions"><button class="btn btn-ghost btn-small" type="button" data-rp-view="${id}">VIEW SCREENSHOT</button><button class="btn btn-green btn-small" type="button" data-rp-complete="${id}">&#10003; COMPLETE</button></div><div class="rp-proof" id="rp-proof-${id}"></div>`:'<div class="rp-item-meta">Screenshot deleted.</div>')
+      +`</div>`;
+  }
+  function badge(n){
+    const t=document.querySelector('#admin-drawer .drawer-item[data-admin-section="reports"] .di-txt')||document.querySelector('.drawer-item[data-admin-section="reports"] .di-txt');
+    if(t)t.textContent=n>0?`REPORTS (${n})`:'REPORTS';
+    const tab=el('admin-reports-tab');if(tab)tab.textContent=n>0?`REPORTS (${n})`:'REPORTS';
+  }
+  async function loadAdmin(){
+    const box=el('admin-reports-list');if(!box)return;
+    try{
+      const data=await call(adminDb,'admin_get_gvg_reports');
+      rows=Array.isArray(data)?data:[];
+      badge(rows.filter(r=>r.status==='open').length);
+      box.innerHTML=rows.length?rows.map(cardHtml).join(''):'<div class="empty">No reports.</div>';
+    }catch(error){box.innerHTML=`<div class="empty">${escapeHtml(humanizeError(error))}</div>`;}
+  }
+  async function viewProof(id){
+    const r=rows.find(x=>String(x.id)===String(id)),box=el('rp-proof-'+id);
+    if(!r||!box||!r.proof_path)return;
+    if(box.dataset.open==='1'){box.innerHTML='';box.dataset.open='';return;}
+    box.innerHTML='<div class="empty">Opening...</div>';
+    try{
+      const {data,error}=await adminDb.storage.from(BUCKET).createSignedUrl(r.proof_path,300);
+      if(error||!data||!data.signedUrl)throw error||new Error('The screenshot was not found.');
+      box.innerHTML=`<a href="${escapeHtml(data.signedUrl)}" target="_blank" rel="noopener"><img class="rp-img" alt="Report proof" src="${escapeHtml(data.signedUrl)}" /></a>`;
+      box.dataset.open='1';
+    }catch(error){box.innerHTML=`<div class="empty">${escapeHtml(humanizeError(error))}</div>`;}
+  }
+  async function complete(id){
+    const r=rows.find(x=>String(x.id)===String(id));if(!r)return;
+    const ok=await appConfirm(`Complete this report?\n\n${r.reporter_guild}  vs  ${r.reported_guild}\n\nThe screenshot is deleted for good and the results between these two guilds can be approved again.`,{title:'Complete report',confirmText:'YES, COMPLETE'});
+    if(!ok)return;
+    clearStatus('admin-reports-status');
+    try{
+      if(r.proof_path){
+        const rm=await adminDb.storage.from(BUCKET).remove([r.proof_path]);
+        if(rm.error)throw rm.error;
+        const chk=await adminDb.storage.from(BUCKET).createSignedUrl(r.proof_path,10);   // still there? then the delete was refused
+        if(!chk.error&&chk.data&&chk.data.signedUrl)throw new Error('The screenshot could not be deleted. Run gvg_v55_reports.sql again (storage policies) and retry.');
+      }
+      await call(adminDb,'admin_complete_gvg_report',{p_id:id});
+      if(window.gvgReportPairsReset)window.gvgReportPairsReset();
+      showStatus('admin-reports-status','ok','Report completed. The screenshot was deleted.');
+      await loadAdmin();
+    }catch(error){showStatus('admin-reports-status','error',humanizeError(error));}
+  }
+  window.gvgAdminReportsLoad=function(){loadAdmin();};
+  window.gvgAdminReportsBadge=async function(){
+    try{const data=await call(adminDb,'admin_get_gvg_reports');badge(Array.isArray(data)?data.filter(r=>r.status==='open').length:0);}catch{}
+  };
+
+  /* ---------- admin + moderator: results that are blocked by an open report ---------- */
+  let pairs=new Set(),pairsAt=0;
+  const pairKey=(a,b)=>[normalizeGuild(a),normalizeGuild(b)].sort().join('|');
+  window.gvgReportPairsReset=()=>{pairsAt=0;};
+  async function refreshPairs(client){
+    if(Date.now()-pairsAt<15000)return;
+    try{
+      const {data,error}=await client.rpc('get_gvg_open_report_pairs');
+      if(!error&&Array.isArray(data)){pairs=new Set(data.map(p=>pairKey(p.a,p.b)));pairsAt=Date.now();}
+    }catch{}
+  }
+  async function markBlocked(tableId,client,getRows,selector){
+    const body=el(tableId);if(!body)return;
+    await refreshPairs(client);
+    const list=getRows()||[];
+    body.querySelectorAll(selector).forEach(btn=>{
+      if(btn.dataset.rpChecked==='1')return;
+      const r=list.find(x=>String(x.id)===String(btn.dataset.id));
+      if(!r)return;
+      btn.dataset.rpChecked='1';
+      if(pairs.has(pairKey(r.winner_guild,r.loser_guild))){
+        btn.disabled=true;btn.title='Blocked: open report between these guilds';
+        btn.insertAdjacentHTML('afterend','<div class="rp-block">&#9888; REPORT OPEN. Cannot approve until the Admin completes the report.</div>');
+      }
+    });
+  }
+  function watch(tableId,client,getRows,selector){
+    const body=el(tableId);if(!body||typeof MutationObserver==='undefined')return;
+    let t=null;
+    new MutationObserver(()=>{clearTimeout(t);t=setTimeout(()=>markBlocked(tableId,client(),getRows,selector),60);}).observe(body,{childList:true});
+  }
+  watch('admin-result-table',()=>adminDb,()=>state.results,'button[data-action="approve-result"]');
+  watch('moderator-result-table',()=>moderatorDb,()=>state.moderatorResults,'button[data-action="mod-approve-result"]');
+
+  /* ---------- wiring ---------- */
+  document.addEventListener('submit',e=>{if(e.target&&e.target.id==='rp-form')submit(e);});
+  document.addEventListener('input',e=>{if(e.target&&e.target.id==='rp-details')count();});
+  document.addEventListener('click',e=>{
+    const t=e.target;if(!t||!t.closest)return;
+    const v=t.closest('[data-rp-view]');if(v){viewProof(v.dataset.rpView);return;}
+    const c=t.closest('[data-rp-complete]');if(c){complete(c.dataset.rpComplete);return;}
+    if(t.closest('#admin-reports-refresh')){loadAdmin();}
+  });
 })();

@@ -1591,3 +1591,39 @@ h3,.hub-name,.ranking-view-head h4,.app-dialog-title,.moderator-guild-name{text-
 /* ===== v54: "reconnecting" bar (saved login, bad network) ===== */
 .gvg-conn{position:fixed;left:10px;right:10px;bottom:14px;z-index:2147482000;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;border:1px solid var(--line-gold);background:rgba(20,8,12,.96);color:var(--gold-100);font:700 12.5px/1.35 var(--f-body);box-shadow:0 8px 24px rgba(0,0,0,.6)}
 .gvg-conn button{flex:0 0 auto;min-height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--gold-300);background:rgba(233,196,106,.12);color:var(--gold-100);font:800 11px/1 var(--f-body);letter-spacing:.08em;cursor:pointer}
+
+/* ===== v56: team roster with UID ===== */
+.roster-slot .roster-uid{flex:0 0 42%;width:42%;text-align:right;color:var(--gold-200);font-weight:700;letter-spacing:.04em}
+.roster-slot input[data-roster-slot]{flex:1 1 auto}
+.pp-uid{margin-left:auto;padding:3px 8px;border-radius:6px;border:1px solid rgba(233,196,106,.4);background:rgba(233,196,106,.08);color:var(--gold-200);font:800 11px/1.2 var(--f-body);letter-spacing:.06em;white-space:nowrap}
+
+/* ===== v55: REPORT ===== */
+.rp-hero{padding:14px 12px 16px;border:1px solid rgba(233,196,106,.45);border-radius:10px;background:radial-gradient(120% 60% at 50% 0%,rgba(200,16,46,.22),transparent 62%),linear-gradient(180deg,#1b0a10,#090406)}
+.rp-h{margin:6px 0 4px;font:900 clamp(28px,8vw,40px)/1 var(--f-display);letter-spacing:.03em;color:#fff;text-shadow:0 0 12px rgba(255,63,99,.6)}
+.rp-sub{margin:0 0 10px;color:var(--text-3);font-size:13px;line-height:1.4}
+.rp-warn{margin:0 0 14px;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,210,74,.45);background:rgba(255,210,74,.08);color:#ffe9a8;font:700 12.5px/1.4 var(--f-body)}
+.rp-form{display:grid;gap:12px}
+.rp-form textarea{width:100%;min-height:110px;resize:vertical}
+.rp-count{float:right;color:var(--gold-200);font:800 11px/1 var(--f-body);letter-spacing:.08em}
+.rp-mine{margin-top:16px}
+.rp-list{display:grid;gap:10px;margin-top:8px}
+.rp-item{padding:11px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:linear-gradient(180deg,#24111a,#12060b)}
+.rp-item.rp-admin.open{border-color:rgba(255,77,106,.6);box-shadow:0 0 14px rgba(255,77,106,.2)}
+.rp-item-top{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.rp-item-top b{font:900 15px/1.2 var(--f-display);letter-spacing:.04em;text-transform:uppercase;overflow-wrap:anywhere}
+.rp-item-meta{margin:4px 0;color:var(--text-3);font-size:12px}
+.rp-item-meta a{color:var(--gold-200)}
+.rp-item-text{margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;line-height:1.45}
+.rp-chip{padding:4px 9px;border-radius:6px;border:1px solid;font:900 10px/1 var(--f-body);letter-spacing:.1em}
+.rp-chip.open{color:#ffd24a;border-color:rgba(255,210,74,.6);background:rgba(255,210,74,.1)}
+.rp-chip.done{color:#7ff0b8;border-color:rgba(62,207,142,.6);background:rgba(62,207,142,.12)}
+.rp-pair{display:flex;align-items:center;gap:8px;margin:8px 0}
+.rp-pair span{flex:1;min-width:0}
+.rp-pair small{display:block;font:800 9px/1.2 var(--f-body);letter-spacing:.16em;color:var(--text-3)}
+.rp-pair b{display:block;font:900 16px/1.15 var(--f-display);letter-spacing:.04em;text-transform:uppercase;overflow-wrap:anywhere}
+.rp-vs{flex:0 0 auto!important;color:#ff6b86;font:900 13px var(--f-display)}
+.rp-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.rp-img{display:block;width:100%;max-height:420px;object-fit:contain;margin-top:10px;border-radius:8px;border:1px solid var(--line-gold);background:#000}
+.rp-block{margin-top:6px;padding:6px 8px;border-radius:6px;border:1px solid rgba(255,77,106,.55);background:rgba(255,77,106,.1);color:#ffb3c0;font:800 10.5px/1.35 var(--f-body);letter-spacing:.04em}
+
+.rp-count{float:none;display:inline-block;margin-left:10px}
