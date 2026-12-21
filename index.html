@@ -42,7 +42,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Cinzel:wght@700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=51.4-proxy" />
+  <link rel="stylesheet" href="./style.css?v=51.5-proxy" />
 </head>
 <body>
   <div id="gvg-splash" role="presentation" aria-hidden="true">
@@ -323,7 +323,7 @@
             <form id="rp-form" class="rp-form" novalidate>
               <label>YOUR GUILD<input id="rp-guild" type="text" readonly /></label>
               <label>YOUR WHATSAPP NUMBER<input id="rp-contact" type="tel" inputmode="tel" maxlength="20" placeholder="03XXXXXXXXX" autocomplete="tel" /></label>
-              <label>GUILD YOU ARE REPORTING<input id="rp-target" type="text" list="rp-guild-list" maxlength="40" placeholder="Type or pick the guild name" autocomplete="off" /><datalist id="rp-guild-list"></datalist></label>
+              <label>GUILD YOU ARE REPORTING<div class="rp-sugg-wrap"><input id="rp-target" type="text" maxlength="40" placeholder="Type 2 letters of the guild name" autocomplete="off" autocapitalize="characters" spellcheck="false" /><div id="rp-suggest" class="rp-suggest" role="listbox" hidden></div></div></label>
               <label>WHAT HAPPENED? <span id="rp-count" class="rp-count">0 / 500</span><textarea id="rp-details" rows="5" maxlength="500" placeholder="Describe the problem clearly (10 to 500 characters)."></textarea></label>
               <label>PROOF SCREENSHOT (1 IMAGE)<input id="rp-proof" type="file" accept="image/jpeg,image/png,image/webp" /></label>
               <div class="hint">JPG, PNG or WEBP. The screenshot is deleted for good when the Admin completes the report.</div>
@@ -821,7 +821,7 @@
   });
 })();
 </script>
-<script src="./script.js?v=51.8-proxy"></script>
+<script src="./script.js?v=51.9-proxy"></script>
   <div id="app-dialog-backdrop" class="app-dialog-backdrop" aria-hidden="true"><div id="app-dialog" class="app-dialog" role="dialog" aria-modal="true" aria-labelledby="app-dialog-title"></div></div>
 
 </body>

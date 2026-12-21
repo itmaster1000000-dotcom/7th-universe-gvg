@@ -5360,14 +5360,32 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
     const a=el('rp-guild');if(a)a.value=g.guild_name||'';
     const c=el('rp-contact');if(c&&!c.value)c.value=g.contact||g.contact_number||'';
   }
+  let names=[];
   async function loadNames(){
     if(Date.now()-namesAt<60000)return;
     try{
       const rows=await call(db,'get_gvg_report_guild_names');
-      const dl=el('rp-guild-list');
-      if(dl&&Array.isArray(rows)){dl.innerHTML=rows.map(n=>`<option value="${escapeHtml(n)}"></option>`).join('');namesAt=Date.now();}
+      if(Array.isArray(rows)){names=rows.map(String);namesAt=Date.now();}
     }catch(error){console.warn('Guild names could not load:',error);}
   }
+  /* suggestions: after 2 letters the matching guild names appear; names that START with the letters come first */
+  function hideSuggest(){const b=el('rp-suggest');if(b){b.hidden=true;b.innerHTML='';}}
+  function suggest(){
+    const box=el('rp-suggest'),inp=el('rp-target');if(!box||!inp)return;
+    const raw=inp.value.trim().replace(/\s+/g,' '),q=raw.toLowerCase();
+    if(q.length<2){hideSuggest();return;}
+    const starts=[],inside=[];
+    names.forEach(n=>{const k=n.toLowerCase();if(k.startsWith(q))starts.push(n);else if(k.includes(q))inside.push(n);});
+    const list=starts.concat(inside).slice(0,8);
+    if(list.length===1&&list[0].toLowerCase()===q){hideSuggest();return;}   // already the full name
+    box.innerHTML=list.length
+      ?list.map(n=>{const i=n.toLowerCase().indexOf(q);
+          const label=i<0?escapeHtml(n):`${escapeHtml(n.slice(0,i))}<b>${escapeHtml(n.slice(i,i+q.length))}</b>${escapeHtml(n.slice(i+q.length))}`;
+          return `<button type="button" class="rp-sg" role="option" data-rp-name="${escapeHtml(n)}">${label}</button>`;}).join('')
+      :'<div class="rp-sg-none">No registered guild has these letters. Check the spelling.</div>';
+    box.hidden=false;
+  }
+  function pickName(name){const inp=el('rp-target');if(inp){inp.value=name;}hideSuggest();}
   function mineHtml(r){
     const done=r.status==='completed';
     return `<div class="rp-item"><div class="rp-item-top"><b>AGAINST: ${escapeHtml(r.against)}</b><span class="rp-chip ${done?'done':'open'}">${done?'COMPLETED':'OPEN'}</span></div>`
@@ -5389,6 +5407,7 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
     const details=(el('rp-details').value||'').trim();
     const file=el('rp-proof').files&&el('rp-proof').files[0];
     if(!target)return showStatus('rp-status','error','Choose the guild you are reporting.');
+    if(names.length&&!names.some(n=>normalizeGuild(n)===normalizeGuild(target)))return showStatus('rp-status','error','Pick the guild name from the suggestions (type 2 letters and tap the name).');
     if(!/^[0-9+\-\s]{10,20}$/.test(contact))return showStatus('rp-status','error','Enter a valid WhatsApp number.');
     if(details.length<10)return showStatus('rp-status','error','Write at least 10 characters about the problem.');
     if(!file)return showStatus('rp-status','error','Add one screenshot as proof.');
@@ -5405,7 +5424,7 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
       if(up.error)throw up.error;
       await call(db,'submit_gvg_report',{p_reported_guild:target,p_contact:contact,p_details:details,p_proof_path:path});
       path='';
-      el('rp-form').reset();fillForm();count();
+      el('rp-form').reset();fillForm();count();hideSuggest();
       showStatus('rp-status','ok','Report sent. The Admin will check it.');
       tone('sentResult');
       loadMine();
@@ -5417,7 +5436,7 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
   }
   const tone=k=>{try{if(window.gvgPlayTone)window.gvgPlayTone(k);}catch{}};
   function count(){const d=el('rp-details'),c=el('rp-count');if(d&&c)c.textContent=`${d.value.length} / 500`;}
-  window.gvgReportOpen=function(){fillForm();count();loadNames();loadMine();};
+  window.gvgReportOpen=function(){fillForm();count();hideSuggest();loadNames().then(suggest);loadMine();};
 
   /* ---------- admin: reports panel ---------- */
   let rows=[];
@@ -5515,9 +5534,25 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
 
   /* ---------- wiring ---------- */
   document.addEventListener('submit',e=>{if(e.target&&e.target.id==='rp-form')submit(e);});
-  document.addEventListener('input',e=>{if(e.target&&e.target.id==='rp-details')count();});
+  document.addEventListener('input',e=>{
+    if(!e.target)return;
+    if(e.target.id==='rp-details')count();
+    if(e.target.id==='rp-target')suggest();
+  });
+  document.addEventListener('focusin',e=>{if(e.target&&e.target.id==='rp-target'){loadNames().then(suggest);}});
+  document.addEventListener('pointerdown',e=>{   // a tap on a suggestion must not take the focus away before it is chosen
+    const s=e.target&&e.target.closest&&e.target.closest('.rp-sg');
+    if(s)e.preventDefault();
+    else if(!(e.target&&e.target.closest&&e.target.closest('.rp-sugg-wrap')))hideSuggest();
+  });
+  document.addEventListener('keydown',e=>{
+    if(!e.target||e.target.id!=='rp-target')return;
+    if(e.key==='Escape'){hideSuggest();return;}
+    if(e.key==='Enter'){const first=document.querySelector('#rp-suggest .rp-sg');if(first){e.preventDefault();pickName(first.dataset.rpName);}}
+  });
   document.addEventListener('click',e=>{
     const t=e.target;if(!t||!t.closest)return;
+    const sg=t.closest('.rp-sg');if(sg){pickName(sg.dataset.rpName);return;}
     const v=t.closest('[data-rp-view]');if(v){viewProof(v.dataset.rpView);return;}
     const c=t.closest('[data-rp-complete]');if(c){complete(c.dataset.rpComplete);return;}
     if(t.closest('#admin-reports-refresh')){loadAdmin();}

@@ -1627,3 +1627,12 @@ h3,.hub-name,.ranking-view-head h4,.app-dialog-title,.moderator-guild-name{text-
 .rp-block{margin-top:6px;padding:6px 8px;border-radius:6px;border:1px solid rgba(255,77,106,.55);background:rgba(255,77,106,.1);color:#ffb3c0;font:800 10.5px/1.35 var(--f-body);letter-spacing:.04em}
 
 .rp-count{float:none;display:inline-block;margin-left:10px}
+
+/* ===== v57: guild name suggestions in the report form ===== */
+.rp-sugg-wrap{position:relative}
+.rp-suggest{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:270px;overflow:auto;border-radius:10px;border:1px solid var(--line-gold);background:#14080c;box-shadow:0 14px 32px rgba(0,0,0,.75),0 0 14px rgba(233,196,106,.18)}
+.rp-sg{display:block;width:100%;padding:13px 14px;text-align:left;border:0;border-bottom:1px solid rgba(255,255,255,.08);background:transparent;color:#fff;font:800 15px/1.2 var(--f-display,sans-serif);letter-spacing:.04em;text-transform:uppercase;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rp-sg:last-child{border-bottom:0}
+.rp-sg b{color:#ffd24a;font-weight:900}
+.rp-sg:active{background:rgba(233,196,106,.16)}
+.rp-sg-none{padding:12px 14px;color:var(--text-3);font-size:12.5px;line-height:1.4}
