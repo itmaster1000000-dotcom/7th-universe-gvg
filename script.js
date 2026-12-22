@@ -5138,8 +5138,14 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
     let s='';for(let i=0;i<g.max_tries;i++)s+=`<i class="gn-pip${i<g.tries_used?' off':''}"></i>`;
     return `<div class="gn-pips" aria-label="${g.tries_left} chances left">${s}</div><div class="gn-left">${g.tries_left} OF ${g.max_tries} CHANCES LEFT</div>`;
   }
+  /* day streak / correct / win rate (numbers come from get_my_gvg_guess_state -> stats) */
+  function statsHtml(){
+    const s=st&&st.stats;
+    if(!s||!Number(s.played))return '';
+    return `<div class="gn-stats"><div class="gn-stat hot"><b>&#128293; ${Number(s.streak)||0}</b><span>DAY STREAK</span></div><div class="gn-stat"><b>${Number(s.correct)||0}</b><span>CORRECT</span></div><div class="gn-stat"><b>${Number(s.win_rate)||0}%</b><span>WIN RATE</span></div></div>`;
+  }
   function introHtml(){
-    return `<div class="gn-arena" id="gn-arena"><div class="gn-pickhead">CHOOSE YOUR RANGE</div>
+    return `<div class="gn-arena" id="gn-arena"><div class="gn-pickhead">CHOOSE YOUR RANGE</div>${statsHtml()}
       <div class="gn-tiles">${RANGES.map(r=>`<button type="button" class="gn-tile${picked===r.max?' sel':''}" data-range="${r.max}"><b>1 - ${r.max}</b><span>${r.tries} CHANCES</span><i>${r.tag}</i></button>`).join('')}</div>
       <button id="gn-start" class="btn btn-gold gn-start" type="button"${picked?'':' disabled'}>START GAME</button>
       <div id="gn-status" class="status"></div>
@@ -5156,19 +5162,39 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
       <div class="gn-hint ${cls}" id="gn-hint">${hint}</div>
       ${pipsHtml(g)}
       <form id="gn-form" class="gn-form" novalidate>
-        <input id="gn-input" type="number" inputmode="numeric" min="1" max="${g.range}" step="1" placeholder="1 - ${g.range}" autocomplete="off" />
-        <button id="gn-go" class="btn btn-gold" type="submit">GUESS</button>
+        <input id="gn-input" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="go" maxlength="${String(g.range).length}" placeholder="1 - ${g.range}" autocomplete="off" aria-describedby="gn-help" />
+        <button id="gn-go" class="btn btn-gold dim" type="submit">GUESS</button>
       </form>
+      <div id="gn-help" class="gn-help">Enter a number between 1 and ${g.range}.</div>
       <div id="gn-status" class="status"></div>${chipsHtml(g)}</div>`;
   }
   function doneHtml(g){
     const won=g.status==='won',last=g.guesses&&g.guesses.length?g.guesses[g.guesses.length-1]:null;
     return `<div class="gn-arena gn-done ${won?'gn-win':'gn-lose'}" id="gn-arena">
       <div class="gn-big">${won?'&#129395; YOU GOT IT!':'&#128148; BAD LUCK!'}</div>
-      ${won?digitsHtml(g.range,last&&last.n,'ok'):''}
-      <div class="gn-note">${won?(Number(g.points)>0?'+1 POINT ADDED TO YOUR GUILD &#128293;':'RIGHT NUMBER!'):'Try next time.'}</div>
+      ${won?digitsHtml(g.range,last&&last.n,'ok')+`<div class="gn-found">Found in <b>${Number(g.tries_used)}/${Number(g.max_tries)}</b> tries</div>`:''}
+      <div class="gn-note">${won?(Number(g.points)>0?'+1 POINT ADDED TO YOUR RANKING &#128293;':'RIGHT NUMBER!'):'Try next time.'}</div>
+      ${statsHtml()}
       <div class="gn-timer"><small>NEXT GAME IN</small><b id="gn-clock">--:--:--</b><small>A new day starts every morning at 10:00 AM</small></div>
       ${chipsHtml(g)}</div>`;
+  }
+  /* the guess must be a whole number from 1 to the range: anything else cannot be sent (and never costs a chance) */
+  function validateGuess(force){
+    const inp=el('gn-input');if(!inp||!st||!st.game)return false;
+    const max=Number(st.game.range)||0;
+    inp.value=inp.value.replace(/\D/g,'').slice(0,String(max).length);
+    const raw=inp.value,n=Number(raw),empty=raw==='',ok=!empty&&Number.isInteger(n)&&n>=1&&n<=max;
+    const help=el('gn-help'),btn=el('gn-go');
+    const bad=!ok&&(!empty||force===true);   // an empty box turns red only when somebody taps GUESS
+    inp.classList.toggle('bad',bad);
+    inp.classList.toggle('good',ok);
+    inp.setAttribute('aria-invalid',bad?'true':'false');
+    if(help){
+      help.className='gn-help'+(bad?' bad':ok?' ok':'');
+      help.textContent=bad?`The number must be between 1 and ${max}.`:ok?`\u2714 ${n} is a valid guess. Press GUESS.`:`Enter a number between 1 and ${max}.`;
+    }
+    if(btn)btn.classList.toggle('dim',!ok);   // looks dim when the number is not valid, but a tap still explains why it is refused
+    return ok;
   }
 
   function render(){
@@ -5252,11 +5278,10 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
   async function submitGuess(e){
     e.preventDefault();
     if(busy||!st||!st.game)return;
-    const inp=el('gn-input'),n=Number(inp&&inp.value),max=st.game.range;
+    const inp=el('gn-input'),max=st.game.range;
     clearStatus('gn-status');
-    if(!inp||!inp.value.trim()||!Number.isInteger(n)||n<1||n>max){
-      showStatus('gn-status','error',`Enter a whole number from 1 to ${max}.`);tone('error');return;
-    }
+    if(!validateGuess(true)){tone('error');shake();return;}   // the red line under the box already says why
+    const n=Number(inp.value);
     busy=true;setBusy('gn-go',true,'...');
     try{
       const d=one(await call('guess_my_gvg_number',{p_guess:n}));
@@ -5271,7 +5296,7 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
       if(el('gn-status'))showStatus('gn-status','error',humanizeError(error));
       tone('error');
       if(/finished|no game|start a game/i.test(String(error&&error.message)))load();
-    }finally{busy=false;if(el('gn-go'))setBusy('gn-go',false,'GUESS');}
+    }finally{busy=false;if(el('gn-go')){setBusy('gn-go',false,'GUESS');validateGuess();}}
   }
 
   /* ---------- TOP 10 and TODAY lists ---------- */
@@ -5323,6 +5348,7 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
     if(t.closest('#gn-btn-today')){openToday();return;}
   });
   document.addEventListener('submit',e=>{if(e.target&&e.target.id==='gn-form')submitGuess(e);});
+  document.addEventListener('input',e=>{if(e.target&&e.target.id==='gn-input')validateGuess();});
   window.gvgGuessOpen=function(){picked=0;floatBtns();load();};
 })();
 

@@ -1636,3 +1636,19 @@ h3,.hub-name,.ranking-view-head h4,.app-dialog-title,.moderator-guild-name{text-
 .rp-sg b{color:#ffd24a;font-weight:900}
 .rp-sg:active{background:rgba(233,196,106,.16)}
 .rp-sg-none{padding:12px 14px;color:var(--text-3);font-size:12.5px;line-height:1.4}
+
+/* ===== v58: Guess Number stats + number validation ===== */
+.gn-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}
+.gn-stat{padding:10px 6px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);text-align:center}
+.gn-stat b{display:block;font:900 24px/1 var(--f-display);color:#fff}
+.gn-stat span{display:block;margin-top:5px;font:800 10px/1.1 var(--f-body);letter-spacing:.14em;color:var(--text-3)}
+.gn-stat.hot{border-color:rgba(255,160,60,.6);background:linear-gradient(180deg,rgba(255,150,40,.16),rgba(0,0,0,.35))}
+.gn-stat.hot b{color:#ffd8a0}
+.gn-found{margin:2px 0 8px;color:#d9d0d3;font:700 15px/1.3 var(--f-body)}.gn-found b{color:#fff}
+.gn-help{min-height:20px;margin:8px 2px 0;text-align:center;font:700 12.5px/1.35 var(--f-body);letter-spacing:.02em;color:var(--text-3)}
+.gn-help.ok{color:#7ff0b8}.gn-help.bad{color:#ff8da0}
+.gn-form input.bad{border-color:#ff4d6a;box-shadow:0 0 0 2px rgba(255,77,106,.25)}
+.gn-form input.good{border-color:#3ecf8e;box-shadow:0 0 0 2px rgba(62,207,142,.2)}
+.gn-form .btn:disabled{opacity:.45;cursor:not-allowed}
+
+.gn-form .btn.dim:not(:disabled){opacity:.55}
