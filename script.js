@@ -48,11 +48,26 @@ function sbToProxy(input){
   const next=SB_PROXY_URL+url.slice(SUPABASE_URL.length);
   return(typeof input==='string'||input instanceof URL)?next:new Request(next,input);
 }
+/* v57: test BOTH roads with a real request and use the one that answers, in either direction. */
+async function sbPing(base){
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),5000);
+  try{return(await fetch(base+'/auth/v1/health',{headers:{apikey:SUPABASE_PUBLISHABLE_KEY},cache:'no-store',signal:ctl.signal})).ok;}
+  catch{return false;}
+  finally{clearTimeout(timer);}
+}
+let sbPicking=null;
+function sbPickRoute(){
+  if(!sbPicking)sbPicking=(async()=>{
+    if(await sbPing(SUPABASE_URL))sbSetRoute('direct');
+    else if(await sbPing(SB_PROXY_URL))sbSetRoute('proxy');
+  })().finally(()=>{sbPicking=null;});
+  return sbPicking;
+}
 let sbRouteReady=null;
 if(SB_PROXY_URL){
   const cached=sbCachedRoute();
   if(cached){sbRoute=cached;}
-  else{sbRouteReady=(async()=>{const ok=await sbProbeDirect();sbSetRoute(ok?'direct':'proxy');})().catch(()=>{});}
+  else{sbRouteReady=sbPickRoute().catch(()=>{});}
 }
 /* v54: flaky mobile networks. A request that fails at network level ("Failed to fetch") is sent again for requests that are
    safe to repeat (reads, refreshing the login, read-only database functions); on the last try the other road is used
@@ -82,14 +97,13 @@ function sbTimer(input,init,ms){
   const timer=setTimeout(()=>{fired=true;ctl.abort();},ms);
   return {init:{...(init||{}),signal:ctl.signal},clear:()=>clearTimeout(timer),fired:()=>fired&&!(outer&&outer.aborted)};
 }
-async function sbAttempt(input,init,forceProxy){
-  if(forceProxy||sbRoute==='proxy')return fetch(sbToProxy(input),init);
-  try{return await fetch(input,init);}
+async function sbAttempt(input,init){
+  const road=sbRoute;
+  try{return await fetch(road==='proxy'?sbToProxy(input):input,init);}
   catch(error){
-    if(!(error instanceof TypeError)||(init&&init.signal&&init.signal.aborted))throw error;
-    if(await sbProbeDirect())throw error;           // Supabase is reachable: this was a different problem
-    sbSetRoute('proxy');
-    return fetch(sbToProxy(input),init);
+    // a dead road is never kept: check both again, so the next try (or the next tap) uses the working one
+    if(!(init&&init.signal&&init.signal.aborted)||error.name==='AbortError')await sbPickRoute().catch(()=>{});
+    throw error;
   }
 }
 const SB_RETRY_WAITS=[400,1400];
@@ -100,7 +114,7 @@ async function sbFetch(input,init){
   for(let i=0;;i++){
     const t=sbTimer(input,init,sbTimeoutMs(input,init,safe));
     try{
-      const res=await sbAttempt(input,t?t.init:init,safe&&i===SB_RETRY_WAITS.length&&sbRoute==='direct');
+      const res=await sbAttempt(input,t?t.init:init);
       if(t)t.clear();
       // v55: a busy or blocked server must not erase the saved login. Only a real auth answer may do that.
       if(!res.ok&&sbReqInfo(input,init).url.includes('grant_type=refresh_token')){

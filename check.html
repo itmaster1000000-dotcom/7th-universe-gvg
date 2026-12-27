@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GVG Connection Test</title>
+<body style="font:18px sans-serif;background:#12040a;color:#fff;padding:20px">
+<h2>7th Universe Connection Test</h2><div id="out">Testing... wait 20 seconds</div>
+<script>
+const SUPABASE_URL = 'https://ypnpeiglbiycbexpeibb.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_5ei0IhM1tQ15u5pAIIavhQ_alE9O3bl';
+async function t(name,base){const c=new AbortController(),x=setTimeout(()=>c.abort(),9000),s=Date.now();let r;
+try{const a=await fetch(base+'/auth/v1/health',{headers:{apikey:SUPABASE_PUBLISHABLE_KEY},cache:'no-store',signal:c.signal});r=(a.ok?'OK':'ERROR '+a.status)+' ('+(Date.now()-s)+' ms)';}
+catch(e){r='FAILED';}clearTimeout(x);return '<p><b>'+name+':</b> '+r+'</p>';}
+(async()=>{document.getElementById('out').innerHTML=await t('Road 1 (direct)',SUPABASE_URL)+await t('Road 2 (backup)','https://gvg-api.itmaster-1000000.workers.dev')+'<p>Send a screenshot of this page to the admin.</p>';})();
+</script>
