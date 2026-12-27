@@ -1652,3 +1652,14 @@ h3,.hub-name,.ranking-view-head h4,.app-dialog-title,.moderator-guild-name{text-
 .gn-form .btn:disabled{opacity:.45;cursor:not-allowed}
 
 .gn-form .btn.dim:not(:disabled){opacity:.55}
+
+/* v51.7: Guess Number arena + touch polish (transitions only, stays light) */
+.gn-arena{padding:18px 14px;border:2px solid #f0c36a;border-radius:18px;background:radial-gradient(120% 70% at 50% 0,#4a0b18,#12040a 70%);box-shadow:0 0 0 4px rgba(240,195,106,.12),0 0 28px rgba(227,25,60,.35)}
+.gn-dg{width:clamp(56px,19vw,76px);height:clamp(76px,25vw,100px);font-size:clamp(40px,13vw,56px);border-radius:12px;background:linear-gradient(180deg,#000 0,#2b0c14 50%,#000 100%);font-variant-numeric:tabular-nums}
+[data-pad]{touch-action:manipulation;box-shadow:0 4px 0 #000;transition:transform .08s,box-shadow .08s}
+[data-pad]:active{transform:translateY(3px);box-shadow:0 1px 0 #000;background:#5a1222!important}
+.gn-form input{border-radius:12px}
+button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.btn{transition:transform .08s,filter .15s}
+.btn:active:not(:disabled){transform:scale(.97);filter:brightness(1.15)}
+:focus-visible{outline:2px solid #f0c36a;outline-offset:2px}

@@ -102,6 +102,12 @@ async function sbFetch(input,init){
     try{
       const res=await sbAttempt(input,t?t.init:init,safe&&i===SB_RETRY_WAITS.length&&sbRoute==='direct');
       if(t)t.clear();
+      // v55: a busy or blocked server must not erase the saved login. Only a real auth answer may do that.
+      if(!res.ok&&sbReqInfo(input,init).url.includes('grant_type=refresh_token')){
+        const json=(res.headers.get('content-type')||'').includes('json');
+        if(!json||res.status===408||res.status===429||res.status>=500)
+          return new Response('{"message":"temporary"}',{status:503,headers:{'content-type':'application/json'}});
+      }
       return res;
     }catch(error){
       if(t)t.clear();
@@ -4538,6 +4544,15 @@ function startSessionWatcher(){
   if(sessionWatch) return;
   sessionWatchWait=3000;
   showConnBanner('Connection problem. Your login is saved. Reconnecting...');
+  const cover=document.getElementById('gvg-conn');
+  if(cover&&!cover.dataset.full){
+    cover.dataset.full='1';
+    cover.style.cssText='position:fixed;inset:0;max-width:none;margin:0;transform:none;border:0;border-radius:0;z-index:99990;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#0a0204;color:#fff';
+    const skip=document.createElement('button');skip.type='button';skip.textContent='VIEW WEBSITE';
+    skip.style.cssText='background:none;border:0;color:#bbb;text-decoration:underline;padding:10px';
+    skip.onclick=()=>{cover.style.cssText='';skip.remove();};
+    cover.appendChild(skip);
+  }
   sessionWatch=setTimeout(sessionRetryNow,sessionWatchWait);
   if(!sessionWatchBound){
     sessionWatchBound=true;
@@ -5151,6 +5166,20 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
       <div id="gn-status" class="status"></div>
       <div class="gn-rules">One game per leader every day. A new day starts at 10:00 AM.<br>Correct guess = <b>+1 point</b>. Wrong = nothing. Bad luck, try next time!</div></div>`;
   }
+  function padHtml(g){
+    let lo=1,hi=Number(g.range);
+    (g.guesses||[]).forEach(x=>{if(x.h==='high')hi=Math.min(hi,x.n-1);else if(x.h!=='correct')lo=Math.max(lo,Number(x.n)+1);});
+    const key=(k,label)=>`<button type="button" data-pad="${k}" style="min-height:52px;font:800 22px 'Barlow Condensed',sans-serif;color:#fff;background:#2a0a12;border:1px solid #f0c36a66;border-radius:10px">${label||k}</button>`;
+    return `<div style="margin:10px 0;text-align:center">SECRET IS BETWEEN <b style="color:#f0c36a">${lo}</b> AND <b style="color:#f0c36a">${hi}</b></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:300px;margin:10px auto">${[1,2,3,4,5,6,7,8,9].map(n=>key(n)).join('')}${key('clr','CLEAR')}${key(0)}${key('del','&#9003;')}</div>`;
+  }
+  document.addEventListener('click',e=>{
+    const k=e.target.closest&&e.target.closest('[data-pad]');if(!k)return;
+    const inp=document.getElementById('gn-input');if(!inp||inp.disabled)return;
+    const v=k.dataset.pad;
+    inp.value=v==='clr'?'':v==='del'?inp.value.slice(0,-1):(inp.value+v).slice(0,inp.maxLength);
+    inp.dispatchEvent(new Event('input',{bubbles:true}));
+  });
   function playHtml(g){
     const last=g.guesses&&g.guesses.length?g.guesses[g.guesses.length-1]:null;
     const cls=last?(last.h==='high'?'hi':'lo'):'';
@@ -5162,9 +5191,10 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
       <div class="gn-hint ${cls}" id="gn-hint">${hint}</div>
       ${pipsHtml(g)}
       <form id="gn-form" class="gn-form" novalidate>
-        <input id="gn-input" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="go" maxlength="${String(g.range).length}" placeholder="1 - ${g.range}" autocomplete="off" aria-describedby="gn-help" />
+        <input id="gn-input" type="text" inputmode="none" pattern="[0-9]*" enterkeyhint="go" maxlength="${String(g.range).length}" placeholder="1 - ${g.range}" autocomplete="off" aria-describedby="gn-help" />
         <button id="gn-go" class="btn btn-gold dim" type="submit">GUESS</button>
       </form>
+      ${padHtml(g)}
       <div id="gn-help" class="gn-help">Enter a number between 1 and ${g.range}.</div>
       <div id="gn-status" class="status"></div>${chipsHtml(g)}</div>`;
   }
@@ -5283,8 +5313,13 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
     if(!validateGuess(true)){tone('error');shake();return;}   // the red line under the box already says why
     const n=Number(inp.value);
     busy=true;setBusy('gn-go',true,'...');
+    // v56: digits spin like a slot machine while the answer is on its way
+    const cells=[...document.querySelectorAll('#gn-digits .gn-dg')],old=cells.map(c=>c.textContent);
+    const spin=reduced()?0:setInterval(()=>cells.forEach(c=>{c.textContent=Math.floor(Math.random()*10);}),70);
     try{
-      const d=one(await call('guess_my_gvg_number',{p_guess:n}));
+      const [res]=await Promise.all([call('guess_my_gvg_number',{p_guess:n}),new Promise(r=>setTimeout(r,spin?700:0))]);
+      clearInterval(spin);
+      const d=one(res);
       setState(d);
       const hint=d&&d.last&&d.last.hint,status=st.game&&st.game.status;
       render();
@@ -5293,6 +5328,7 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
       else{tone('guessWrong');shake();}
       if(status==='active')setTimeout(()=>{const i=el('gn-input');if(i)i.focus();},60);
     }catch(error){
+      clearInterval(spin);cells.forEach((c,i)=>{c.textContent=old[i];});
       if(el('gn-status'))showStatus('gn-status','error',humanizeError(error));
       tone('error');
       if(/finished|no game|start a game/i.test(String(error&&error.message)))load();
