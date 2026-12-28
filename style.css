@@ -1810,28 +1810,29 @@ html body .side-drawer .drawer-item.active{border-color:var(--neon-c);
   background:linear-gradient(90deg,rgba(200,16,46,.45),rgba(200,16,46,.25))}
 
 
-/* ===== v55 CHAMPION FRAMES + MOTION. Only transform/opacity animate. ===== */
-html body .guild-profile-card:has(.rank-chip.champ),html body .challenge-card,html body .result-slot{--tc:#ffd65a}
-html body :is(.guild-profile-card,.challenge-card,.result-slot)[data-rt="1"]{--tc:#e08a45}
-html body :is(.guild-profile-card,.challenge-card,.result-slot)[data-rt="2"]{--tc:#dfe6ee}
-html body :is(.guild-profile-card,.challenge-card,.result-slot)[data-rt="3"]{--tc:#ffd65a}
-html body :is(.guild-profile-card,.challenge-card,.result-slot)[data-rt="4"]{--tc:#8ff0e4}
-html body :is(.guild-profile-card,.challenge-card,.result-slot)[data-rt="5"]{--tc:#7cc8ff}
-html body :is(.guild-profile-card:has(.rank-chip.champ),.guild-profile-card:is([data-rt="1"],[data-rt="2"],[data-rt="3"],[data-rt="4"],[data-rt="5"]),.challenge-card,.result-slot){
-  position:relative;border:2px solid var(--tc);border-radius:14px;
-  box-shadow:inset 0 0 18px color-mix(in srgb,var(--tc) 28%,transparent),0 5px 0 #3a0410,0 12px 24px rgba(0,0,0,.55);
-  animation:gvg-rise .45s ease-out backwards}
-html body :is(.guild-profile-card:has(.rank-chip.champ),.guild-profile-card:is([data-rt="1"],[data-rt="2"],[data-rt="3"],[data-rt="4"],[data-rt="5"]),.challenge-card,.result-slot)::after{
-  all:unset;content:"";position:absolute;inset:0;border-radius:12px;pointer-events:none;
-  box-shadow:inset 0 0 0 2px var(--tc),inset 0 0 22px var(--tc);opacity:0;
-  animation:gvg-pulse 2.8s ease-in-out infinite}
-/* higher rank pulses faster */
-html body [data-rt="4"]::after{animation-duration:2.2s!important}
-html body [data-rt="5"]::after{animation-duration:1.6s!important}
-html body .rank-chip.rc-crowned .rc-top{display:inline-flex;justify-content:center;animation:gvg-float 2.4s ease-in-out infinite}
-html body .login-card::before{animation:gvg-float 5s ease-in-out infinite}
-html body .btn:active:not(:disabled){transform:translateY(3px) scale(.98)}
-@keyframes gvg-pulse{50%{opacity:.55}}
+/* ===== v56 FRAMES: plain = simple, champion = golden shine, rank = flames ===== */
+html body .challenge-card{border-color:rgba(255,77,99,.38)}
+html body :is(.guild-profile-card,.challenge-card,.result-slot):has(>.gvg-fr){position:relative;overflow:hidden;border:2px solid var(--tc);border-radius:14px;content-visibility:auto;contain-intrinsic-size:auto 220px}
+html body :is(.guild-profile-card,.challenge-card,.result-slot):has(>.champ){--tc:#ffd65a;box-shadow:inset 0 0 20px rgba(255,214,90,.45)}
+html body :has(>.gvg-fr.r1){--tc:#ff7a1a;--t2:#ffc04d}
+html body :has(>.gvg-fr.r2){--tc:#cfd8e6;--t2:#fff}
+html body :has(>.gvg-fr.r3){--tc:#ffc400;--t2:#fff0a0}
+html body :has(>.gvg-fr.r4){--tc:#22e6cf;--t2:#d6fff8}
+html body :has(>.gvg-fr.r5){--tc:#3aa0ff;--t2:#e2f2ff}
+html body .gvg-fr{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden;border-radius:12px}
+/* champion: a light sweeps across */
+.gvg-fr.champ::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:30%;background:linear-gradient(100deg,transparent,rgba(255,236,160,.35),transparent);transform:translateX(-140%) skewX(-18deg);animation:gvg-shine 3s ease-in-out infinite}
+/* rank: long title on the top border, fast flames below and on the sides */
+html body :is(.guild-profile-card,.challenge-card,.result-slot):has(>.gvg-fr:not(.champ)){padding-top:40px;padding-bottom:30px;box-shadow:inset 0 0 22px var(--tc)}
+.gvg-fr b{position:absolute;top:0;left:0;right:0;height:28px;line-height:28px;text-align:center;font:900 15px/28px 'Barlow Condensed',sans-serif;letter-spacing:5px;color:#140204;background:linear-gradient(90deg,var(--tc),var(--t2),var(--tc))}
+.gvg-fr:not(.champ)::before,.gvg-fr:not(.champ)::after{content:"";position:absolute;bottom:0;left:-40px;right:-40px;height:28px;background:linear-gradient(0deg,var(--tc),var(--t2));-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 30' preserveAspectRatio='none'%3E%3Cpath d='M0 30V20C5 18 7 12 6 5c7 5 9 10 8 15 3-1 5-6 5-9 5 6 4 10 7 12 3-3 3-10 7-23 1 10 7 13 7 20v10z'/%3E%3C/svg%3E") 0 100%/40px 100% repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 30' preserveAspectRatio='none'%3E%3Cpath d='M0 30V20C5 18 7 12 6 5c7 5 9 10 8 15 3-1 5-6 5-9 5 6 4 10 7 12 3-3 3-10 7-23 1 10 7 13 7 20v10z'/%3E%3C/svg%3E") 0 100%/40px 100% repeat-x;transform-origin:bottom;animation:gvg-flame .55s linear infinite}
+.gvg-fr:not(.champ)::after{height:18px;opacity:.75;background:var(--t2);-webkit-mask-size:26px 100%;mask-size:26px 100%;left:-52px;animation:gvg-flame2 .4s linear infinite}
+@keyframes gvg-flame{50%{transform:translateX(20px) scaleY(1.3)}to{transform:translateX(40px)}}
+@keyframes gvg-flame2{50%{transform:translateX(13px) scaleY(.7)}to{transform:translateX(26px)}}
+@keyframes gvg-shine{60%,100%{transform:translateX(480%) skewX(-18deg)}}
 @keyframes gvg-float{50%{translate:0 -4px}}
-@keyframes gvg-rise{from{opacity:0;transform:perspective(700px) rotateX(10deg) translateY(14px)}}
+html body .rank-chip.rc-crowned .rc-top{display:inline-flex;justify-content:center;animation:gvg-float 2.4s ease-in-out infinite}
+html body .btn:active:not(:disabled){transform:translateY(3px) scale(.98)}
+/* trophy at the top of every page */
+html body{background:linear-gradient(rgba(5,1,2,.55),#050102) top/100% 320px no-repeat,url("./gvg-trophy-v2.webp") center top 60px/100% auto no-repeat,#050102}
 @media(prefers-reduced-motion:reduce){html body *,html body *::before,html body *::after{animation:none!important}}

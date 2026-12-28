@@ -1453,7 +1453,7 @@ function challengeCardHtml(c){
   if(open) actions+=`<button class="btn btn-ghost btn-small" type="button" data-action="result-from-challenge" data-id="${escapeHtml(c.id)}">SUBMIT RESULT</button>`;
   else actions+=`<span class="ch-note">${status==='result_pending'?'RESULT UNDER ADMIN REVIEW':'RESULT COMPLETED'}</span>`;
   return `<article class="challenge-card" data-rt="${Number(guildBadgeInfo({guild_name:c.guild_name})?.rt)||0}" data-state="${escapeHtml(status)}"${mine?' data-mine="1"':''}>
-    <header class="ch-top"><span class="ch-code">${escapeHtml(c.challenge_code||'CHALLENGE')}</span><span class="badge ${badgeCls}">${escapeHtml(challengeStatusLabel(status))}</span></header>
+    ${gvgFrame(c.guild_name)}<header class="ch-top"><span class="ch-code">${escapeHtml(c.challenge_code||'CHALLENGE')}</span><span class="badge ${badgeCls}">${escapeHtml(challengeStatusLabel(status))}</span></header>
     <div class="ch-versus">
       <div class="ch-side"><small>CHALLENGER</small><strong>${escapeHtml(c.guild_name)}${groupIcon(c.guild_name)}</strong>${chTitle?`<div class="ch-title">${chTitle}</div>`:''}</div>
       <div class="ch-vs">VS</div>
@@ -1826,7 +1826,14 @@ function setResultDay(index){
   state.resultDay=Math.max(0,Math.min(6,Number(index)||0));
   renderLiveResults();
 }
+function gvgFrame(name){
+  const i=guildBadgeInfo({guild_name:name}),t=Number(i?.rt)||0;
+  if(t>=1&&t<=5) return `<i class="gvg-fr r${t}" aria-hidden="true"><b>${['BRONZE VANGUARD','SILVER SENTINEL','GOLDEN COMMANDER','PLATINUM WARLORD','DIAMOND LEGEND'][t-1]}</b></i>`;
+  return /CHAMPION/i.test(i?.title||'')?'<i class="gvg-fr champ" aria-hidden="true"></i>':'';
+}
+let gvgResultRanksAsked=false;
 function renderLiveResults(){
+  if(!gvgResultRanksAsked&&!state.badgeByGuild?.size){gvgResultRanksAsked=true;Promise.resolve(loadChallengeTitles()).then(()=>{if(state.badgeByGuild?.size)renderLiveResults();});}
   const target=$('approved-result-list');
   if(!target) return;
   const rows=state.weekResults||[],today=gvgDayIndex(Date.now());
@@ -1845,7 +1852,7 @@ function renderLiveResults(){
   const title=$('result-day-title');
   if(title) title.innerHTML=`<b>${DAY_NAMES[state.resultDay]||''}</b><span>${dayRows.length} MATCH${dayRows.length===1?'':'ES'}${state.resultDay===today?' &bull; TODAY':''}</span>`;
   target.innerHTML=dayRows.length
-    ? dayRows.map(r=>`<div class="result-slot" data-rt="${Number(guildBadgeInfo({guild_name:r.winner_guild})?.rt)||0}"><div class="result-teams"><div class="team win"><strong>${escapeHtml(r.winner_guild)}</strong><small>WIN</small></div><div class="vs">VS</div><div class="team loss"><strong>${escapeHtml(r.loser_guild)}</strong><small>DEFEAT</small></div></div><div class="score-line">SCORE &bull; ${escapeHtml(r.score)}${r.created_at?` &bull; ${escapeHtml(formatClock(r.created_at))}`:''}</div></div>`).join('')
+    ? dayRows.map(r=>`<div class="result-slot" data-rt="${Number(guildBadgeInfo({guild_name:r.winner_guild})?.rt)||0}">${gvgFrame(r.winner_guild)}<div class="result-teams"><div class="team win"><strong>${escapeHtml(r.winner_guild)}</strong><small>WIN</small></div><div class="vs">VS</div><div class="team loss"><strong>${escapeHtml(r.loser_guild)}</strong><small>DEFEAT</small></div></div><div class="score-line">SCORE &bull; ${escapeHtml(r.score)}${r.created_at?` &bull; ${escapeHtml(formatClock(r.created_at))}`:''}</div></div>`).join('')
     : `<div class="empty">${state.resultDay>today?'This day has not started yet.':'No approved results for this day yet.'}</div>`;
 }
 
@@ -2518,7 +2525,7 @@ function renderPublicGuildProfiles(){
   const q=String($('public-guild-profile-search')?.value||'').trim().toLowerCase();
   const rows=(state.guildProfiles||[]).filter(p=>!q||String(p.guild_name||'').toLowerCase().includes(q)||String(p.guild_uid||'').toLowerCase().includes(q));
   const count=$('public-profile-count');if(count)count.textContent=`${rows.length} GUILDS`;
-  target.innerHTML=rows.length?rows.map(p=>{const info=guildBadgeInfo(p);return `<article class="guild-profile-card" data-rt="${Number(info?.rt)||0}">${guildAvatarMarkup(p,true)}<div class="guild-profile-main"><div class="guild-profile-name">${p.rank_no?`<span class="rank-no">#${p.rank_no}</span>`:''}${escapeHtml(p.guild_name)}</div><div class="guild-profile-uid">UID: ${escapeHtml(p.guild_uid||'Not added')}</div>${titleChipMarkup(info?.title)}${p.profile_incomplete?'<div class="guild-profile-meta">PROFILE SETUP PENDING · MATCH STATS NOT AVAILABLE</div>':`<div class="guild-profile-meta">${numberMetric(p,'total_played')} PLAYED · ${numberMetric(p,'wins')}W / ${numberMetric(p,'losses')}L${p.win_rate_pct!==null&&p.win_rate_pct!==undefined?` · <span class="wr-chip">${p.win_rate_pct}% WIN RATE</span>`:''}</div><div class="guild-profile-meta">🏆 ${numberMetric(p,'weekly_trophies')} weekly · ${numberMetric(p,'monthly_trophies')} monthly</div>${topBadgeStripMarkup(info)}`}<button class="btn btn-green btn-small" style="margin-top:8px" type="button" data-action="open-public-guild-profile" data-guild="${escapeHtml(p.guild_name_normalized||normalizeGuild(p.guild_name))}">VIEW PROFILE</button></div></article>`;}).join(''):'<div class="empty">No approved guild profiles match this search.</div>';
+  target.innerHTML=rows.length?rows.map(p=>{const info=guildBadgeInfo(p);return `<article class="guild-profile-card" data-rt="${Number(info?.rt)||0}">${gvgFrame(p.guild_name)}${guildAvatarMarkup(p,true)}<div class="guild-profile-main"><div class="guild-profile-name">${p.rank_no?`<span class="rank-no">#${p.rank_no}</span>`:''}${escapeHtml(p.guild_name)}</div><div class="guild-profile-uid">UID: ${escapeHtml(p.guild_uid||'Not added')}</div>${titleChipMarkup(info?.title)}${p.profile_incomplete?'<div class="guild-profile-meta">PROFILE SETUP PENDING · MATCH STATS NOT AVAILABLE</div>':`<div class="guild-profile-meta">${numberMetric(p,'total_played')} PLAYED · ${numberMetric(p,'wins')}W / ${numberMetric(p,'losses')}L${p.win_rate_pct!==null&&p.win_rate_pct!==undefined?` · <span class="wr-chip">${p.win_rate_pct}% WIN RATE</span>`:''}</div><div class="guild-profile-meta">🏆 ${numberMetric(p,'weekly_trophies')} weekly · ${numberMetric(p,'monthly_trophies')} monthly</div>${topBadgeStripMarkup(info)}`}<button class="btn btn-green btn-small" style="margin-top:8px" type="button" data-action="open-public-guild-profile" data-guild="${escapeHtml(p.guild_name_normalized||normalizeGuild(p.guild_name))}">VIEW PROFILE</button></div></article>`;}).join(''):'<div class="empty">No approved guild profiles match this search.</div>';
 }
 function setLogoCooldownNote(profile){
   const note=$('guild-logo-cooldown-note'),file=$('guild-profile-logo');if(!note||!file)return;
