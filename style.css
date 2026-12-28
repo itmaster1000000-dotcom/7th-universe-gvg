@@ -6,11 +6,11 @@
    11 Hall of Fame  12 Admin  13 Modals/dialogs  14 Responsive
    NOTE: the performance guard below is intentional (no continuous CSS motion).
    ========================================================================== */
-:root{--gvg-css-version:'51.0'}
+:root{--gvg-css-version:'52.0'}
 
-/* 0. Performance guard: no continuous CSS animation / filters / blur anywhere.
-      Short motion is driven from script.js (Web Animations API). */
-*,*::before,*::after{animation:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-sizing:border-box}
+/* 0. Performance guard: motion is interaction-driven; no perpetual animation loops.
+      Transforms and short transitions are enabled for the 3D arena interaction layer. */
+*,*::before,*::after{box-sizing:border-box}
 
 /* 1. Tokens */
 :root{
@@ -1663,3 +1663,115 @@ button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .btn{transition:transform .08s,filter .15s}
 .btn:active:not(:disabled){transform:scale(.97);filter:brightness(1.15)}
 :focus-visible{outline:2px solid #f0c36a;outline-offset:2px}
+
+
+/* ========================================================================
+   v52.0 — 3D ARENA EXPERIENCE
+   Interaction-driven depth, no perpetual animation loops. The JS layer only
+   tilts the panel currently under a fine pointer; touch devices stay stable.
+   ======================================================================== */
+:root{
+  --depth-shadow:0 22px 52px rgba(0,0,0,.62);
+  --depth-red:0 16px 36px rgba(200,16,46,.22);
+  --depth-gold:0 16px 38px rgba(212,164,55,.20);
+  --edge-light:inset 0 1px 0 rgba(255,255,255,.16);
+}
+
+/* The landing screen now reads as a layered arena instead of a flat form. */
+#public-landing{position:relative;isolation:isolate;overflow:hidden}
+#public-landing::before,#public-landing::after{content:"";position:absolute;z-index:-1;pointer-events:none;border-radius:50%;}
+#public-landing::before{
+  width:min(76vw,680px);aspect-ratio:1;left:50%;top:4%;transform:translateX(-50%) rotateX(68deg);
+  border:1px solid rgba(233,196,106,.13);
+  box-shadow:0 0 0 24px rgba(233,196,106,.018),0 0 0 60px rgba(227,25,60,.025),inset 0 0 45px rgba(200,16,46,.08);
+}
+#public-landing::after{
+  width:min(48vw,420px);aspect-ratio:1;left:50%;top:10%;transform:translateX(-50%);
+  background:radial-gradient(circle,rgba(200,16,46,.19),rgba(200,16,46,.045) 42%,transparent 70%);
+}
+.landing-wrap{position:relative;perspective:1500px;transform-style:preserve-3d;padding-top:24px;padding-bottom:30px}
+.login-card{
+  transform-style:preserve-3d;
+  border-color:rgba(233,196,106,.34);
+  background:linear-gradient(150deg,rgba(255,255,255,.065),rgba(255,255,255,.012) 34%),linear-gradient(145deg,#211017,#10070b 64%,#090406);
+  box-shadow:var(--edge-light),0 2px 0 rgba(255,255,255,.025),0 28px 70px rgba(0,0,0,.68),0 0 42px rgba(200,16,46,.12);
+}
+.login-brand img{transform:translateZ(22px);transform-style:preserve-3d;box-shadow:0 0 0 5px rgba(200,16,46,.16),0 14px 30px rgba(0,0,0,.62),0 0 28px rgba(233,196,106,.16)}
+.login-head,.guest-box,.login-card form{transform:translateZ(8px)}
+
+/* JS writes the two tilt variables only while a mouse is over a supported card. */
+.gvg-tilt-card{
+  transform:perspective(1450px) rotateX(var(--gvg-tilt-x,0deg)) rotateY(var(--gvg-tilt-y,0deg)) translateZ(0);
+  transform-style:preserve-3d;
+  backface-visibility:hidden;
+  transition:transform .24s cubic-bezier(.2,.75,.25,1),box-shadow .24s ease,border-color .24s ease;
+  will-change:transform;
+}
+.gvg-tilt-card.gvg-tilt-active{
+  border-color:rgba(233,196,106,.42);
+  box-shadow:var(--edge-light),0 24px 54px rgba(0,0,0,.64),0 0 30px rgba(200,16,46,.14);
+}
+.gvg-tilt-card .panel-head{transform:translateZ(8px)}
+.gvg-tilt-card .hub-logo,.gvg-tilt-card .hof2-crest{transform:translateZ(20px);transform-style:preserve-3d}
+
+/* Pressable controls have a raised face and a deliberate pressed-in state. */
+.btn,.menu-btn,.close-btn,.dots-btn,.drawer-item,.member-tab,.admin-tab,.moderator-section-tab,.hof-type-tab,.hof-year-tile,.hof-period-tile{
+  transform-style:preserve-3d;
+  transition:transform .18s cubic-bezier(.2,.75,.25,1),box-shadow .18s ease,border-color .18s ease,background-color .18s ease;
+}
+.btn{box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 4px 0 rgba(0,0,0,.42),0 9px 18px rgba(0,0,0,.22)}
+.btn:hover:not(:disabled){transform:translate3d(0,-2px,5px);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 5px 0 rgba(0,0,0,.36),0 14px 24px rgba(0,0,0,.34)}
+.btn:active:not(:disabled){transform:translate3d(0,1px,-2px) scale(.985);box-shadow:inset 0 2px 5px rgba(0,0,0,.28),0 1px 0 rgba(0,0,0,.45)}
+.btn-primary:hover:not(:disabled){box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 5px 0 #520816,0 16px 28px rgba(200,16,46,.28)}
+.btn-gold:hover:not(:disabled){box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 5px 0 #67460c,0 16px 28px rgba(212,164,55,.24)}
+.member-tab,.admin-tab,.moderator-section-tab,.hof-type-tab,.hof-year-tile,.hof-period-tile{box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 3px 0 rgba(0,0,0,.35)}
+.member-tab:hover,.admin-tab:hover,.moderator-section-tab:hover,.hof-type-tab:hover,.hof-year-tile:hover,.hof-period-tile:hover{transform:translateY(-2px) translateZ(4px)}
+
+/* Dashboard metrics float at slightly different depths. */
+.dash-hero{transform-style:preserve-3d;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 24px 56px rgba(0,0,0,.58),0 0 34px rgba(200,16,46,.16)}
+.hub-stat,.hof2-stats>div,.gn-stat,.hof-detail-record>div{
+  transform:translateZ(8px);transform-style:preserve-3d;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 5px 0 rgba(0,0,0,.3),0 12px 22px rgba(0,0,0,.24);
+}
+.hub-stat b,.hof2-stats b,.gn-stat b{transform:translateZ(8px)}
+
+/* Rankings feel like raised arena standings, with a restrained hover lift. */
+.rank-table tbody tr.rk{transition:transform .18s ease}
+.rank-table tbody tr.rk:hover{transform:translateY(-2px) scale(1.004)}
+.rank-table tbody tr.rk td{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 0 #070203,0 10px 18px rgba(0,0,0,.22)}
+.guild-profile-card{transform-style:preserve-3d;box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 7px 18px rgba(0,0,0,.28)}
+.guild-profile-card:hover{transform:translateY(-3px) translateZ(5px);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 16px 28px rgba(0,0,0,.45),0 0 22px rgba(200,16,46,.18)}
+
+/* Trophy stage: maintain the existing drag-to-rotate feature and add depth cues. */
+.hof2-hero,.hof2-stage,.hof-detail-trophy-panel,.hof-awaiting-orbit{perspective:1100px;transform-style:preserve-3d}
+.hof2-crest{transform-style:preserve-3d;box-shadow:inset 0 2px 0 rgba(255,255,255,.55),0 0 0 6px rgba(233,196,106,.18),0 0 0 8px rgba(233,196,106,.25),0 18px 38px rgba(0,0,0,.5),0 0 36px rgba(245,207,107,.32)}
+.trophy-3d{transform-origin:50% 58%;transform-style:preserve-3d;will-change:transform;outline:none}
+.trophy-3d:focus-visible{outline:2px solid var(--gold-300);outline-offset:8px;border-radius:16px}
+.trophy-3d.is-dragging{scale:1.035}
+.trophy-3d svg{transform:translateZ(12px);transform-style:preserve-3d}
+.hof-detail-trophy-ring{transform:rotateX(66deg) translateZ(8px);box-shadow:0 0 22px rgba(233,196,106,.08)}
+.hof-detail-floor{height:3px;box-shadow:0 0 18px rgba(233,196,106,.34)}
+.hof-detail-avatar{transform:translateZ(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 0 0 5px rgba(233,196,106,.12),0 14px 28px rgba(0,0,0,.55)}
+
+/* Inset wells and panels have clearer edge lighting when active. */
+input,select,textarea{transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease,background .18s ease}
+input:focus,select:focus,textarea:focus{transform:translateY(-1px)}
+.card,.admin-panel,.admin-section,.hof-detail-guild-panel,.hof-detail-award-panel,.hof-detail-trophy-panel{transform-style:preserve-3d}
+
+@media(hover:hover) and (pointer:fine){
+  .brand-logo{transition:transform .22s ease,box-shadow .22s ease;transform-style:preserve-3d}
+  .nav-center:hover .brand-logo{transform:translateY(-2px) rotateY(-8deg) rotateX(5deg);box-shadow:0 0 0 4px rgba(200,16,46,.18),0 16px 28px rgba(0,0,0,.62),0 0 24px rgba(233,196,106,.2)}
+  .hof2-crest:hover{transform:translateY(-3px) rotateY(10deg) rotateX(5deg)}
+}
+
+@media(max-width:760px){
+  #public-landing::before{width:110vw;top:1%}
+  .landing-wrap{padding-top:14px;padding-bottom:20px}
+  .gvg-tilt-card{transform:none!important;will-change:auto}
+  .btn:hover:not(:disabled){transform:none}
+  .guild-profile-card:hover{transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .gvg-tilt-card,.btn,.menu-btn,.close-btn,.dots-btn,.drawer-item,.member-tab,.admin-tab,.moderator-section-tab,.hof-type-tab,.hof-year-tile,.hof-period-tile,.guild-profile-card,.rank-table tbody tr.rk,input,select,textarea{transition:none!important;transform:none!important;will-change:auto!important}
+  .trophy-3d{will-change:auto}
+}

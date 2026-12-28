@@ -1,4 +1,4 @@
-window.__GVG_SCRIPT_VERSION='51.0';
+window.__GVG_SCRIPT_VERSION='52.0';
 /*
   7TH UNIVERSE GVG — FINAL FRONTEND
   Uses two isolated Supabase Auth clients so the Admin browser session
@@ -2905,7 +2905,54 @@ function trophySvg(){return `<svg viewBox="0 0 220 250" role="img" aria-label="G
 <path d="M70 52L76 79M82 45L86 57M143 50L137 76" stroke="#fffbd7" stroke-width="3" stroke-linecap="round" opacity=".76"/>
 <path d="M52 233H168" stroke="#ff4d6a" stroke-width="2.5" stroke-linecap="round" opacity=".85"/>
 </svg>`;}
-function bindTrophy3D(root=document){root.querySelectorAll('[data-trophy-3d]:not([data-trophy-bound])').forEach(el=>{el.dataset.trophyBound='1';let down=false,lastX=0,lastY=0,rx=-7,ry=-8,pointerId=null;const apply=()=>{el.style.transform=`perspective(1050px) rotateX(${rx}deg) rotateY(${ry}deg)`;};apply();el.addEventListener('pointerdown',e=>{down=true;pointerId=e.pointerId;lastX=e.clientX;lastY=e.clientY;el.classList.add('is-dragging');try{el.setPointerCapture(e.pointerId);}catch{};e.preventDefault();});el.addEventListener('pointermove',e=>{if(!down||e.pointerId!==pointerId)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;/* Keep the cup broadside: never rotate to a paper-thin edge view. */ry=Math.max(-42,Math.min(42,ry+dx*.55));rx=Math.max(-27,Math.min(27,rx-dy*.45));apply();});const end=e=>{if(pointerId!==null&&e?.pointerId!==undefined&&e.pointerId!==pointerId)return;down=false;pointerId=null;el.classList.remove('is-dragging');};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);el.addEventListener('lostpointercapture',end);});}
+function bindTrophy3D(root=document){
+  root.querySelectorAll('[data-trophy-3d]:not([data-trophy-bound])').forEach(el=>{
+    el.dataset.trophyBound='1';
+    let down=false,lastX=0,lastY=0,rx=-7,ry=-8,pointerId=null,vx=0,vy=0,inertiaFrame=0;
+    const reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+    const apply=()=>{el.style.transform=`perspective(1050px) rotateX(${rx}deg) rotateY(${ry}deg)`;};
+    const stopInertia=()=>{if(inertiaFrame){cancelAnimationFrame(inertiaFrame);inertiaFrame=0;}};
+    const glide=()=>{
+      if(reduceMotion||Math.abs(vx)+Math.abs(vy)<.12){stopInertia();return;}
+      ry=clamp(ry+vx,-42,42);rx=clamp(rx+vy,-27,27);vx*=.91;vy*=.91;apply();
+      inertiaFrame=requestAnimationFrame(glide);
+    };
+    const end=(e,allowGlide=true)=>{
+      if(!down)return;
+      if(pointerId!==null&&e?.pointerId!==undefined&&e.pointerId!==pointerId)return;
+      down=false;pointerId=null;el.classList.remove('is-dragging');
+      if(allowGlide&&!reduceMotion)glide();
+    };
+    if(!el.hasAttribute('tabindex'))el.tabIndex=0;
+    el.setAttribute('aria-roledescription','interactive 3D trophy');
+    apply();
+    el.addEventListener('pointerdown',e=>{
+      if(e.pointerType==='mouse'&&e.button!==0)return;
+      stopInertia();down=true;pointerId=e.pointerId;lastX=e.clientX;lastY=e.clientY;vx=0;vy=0;
+      el.classList.add('is-dragging');try{el.setPointerCapture(e.pointerId);}catch{}e.preventDefault();
+    });
+    el.addEventListener('pointermove',e=>{
+      if(!down||e.pointerId!==pointerId)return;
+      const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
+      /* Keep the cup broadside: never rotate to a paper-thin edge view. */
+      ry=clamp(ry+dx*.55,-42,42);rx=clamp(rx-dy*.45,-27,27);vx=dx*.32;vy=-dy*.26;apply();
+    });
+    el.addEventListener('pointerup',e=>end(e,true));
+    el.addEventListener('pointercancel',e=>end(e,false));
+    el.addEventListener('lostpointercapture',e=>end(e,true));
+    el.addEventListener('keydown',e=>{
+      let handled=true;
+      if(e.key==='ArrowLeft')ry=clamp(ry-7,-42,42);
+      else if(e.key==='ArrowRight')ry=clamp(ry+7,-42,42);
+      else if(e.key==='ArrowUp')rx=clamp(rx-5,-27,27);
+      else if(e.key==='ArrowDown')rx=clamp(rx+5,-27,27);
+      else if(e.key==='Home'){rx=-7;ry=-8;}
+      else handled=false;
+      if(handled){stopInertia();vx=0;vy=0;apply();e.preventDefault();}
+    });
+  });
+}
 
 /* Monthly tournaments are SEASONS: September 2026 = Season 1, October 2026 = Season 2, November = Season 3,
    December = Season 4, January 2027 = Season 5, and so on (counted without a break). */
@@ -5633,4 +5680,57 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
     const c=t.closest('[data-rp-complete]');if(c){complete(c.dataset.rpComplete);return;}
     if(t.closest('#admin-reports-refresh')){loadAdmin();}
   });
+})();
+
+
+/* ========================================================================
+   v52.0 — Fine-pointer 3D panel interaction
+   Delegated listeners cover both static and Supabase-rendered cards. No
+   timers or continuous animation loops; one short frame is queued per move.
+   ======================================================================== */
+(function initGVG3DPanelTilt(){
+  const motionQuery=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)');
+  const pointerQuery=window.matchMedia&&window.matchMedia('(hover: hover) and (pointer: fine)');
+  if((motionQuery&&motionQuery.matches)||(pointerQuery&&!pointerQuery.matches))return;
+  const selector='.card,.admin-panel,.admin-section,.guild-profile-card,.hof-year-tile,.hof-period-tile,.rank-table tbody tr.rk';
+  const controlSelector='button,a,input,select,textarea,[contenteditable="true"],[data-no-tilt]';
+  let active=null,frame=0,pending=null;
+  const clear=el=>{
+    if(!el)return;
+    el.classList.remove('gvg-tilt-active');
+    el.style.removeProperty('--gvg-tilt-x');
+    el.style.removeProperty('--gvg-tilt-y');
+    el.style.removeProperty('--gvg-light-x');
+    el.style.removeProperty('--gvg-light-y');
+  };
+  const flush=()=>{
+    frame=0;if(!pending)return;
+    const {el,x,y,w,h}=pending;pending=null;
+    if(!el.isConnected)return;
+    const px=Math.max(0,Math.min(1,x/w)),py=Math.max(0,Math.min(1,y/h));
+    const tiltX=(.5-py)*5.2,tiltY=(px-.5)*6.4;
+    el.style.setProperty('--gvg-tilt-x',tiltX.toFixed(2)+'deg');
+    el.style.setProperty('--gvg-tilt-y',tiltY.toFixed(2)+'deg');
+    el.style.setProperty('--gvg-light-x',(px*100).toFixed(1)+'%');
+    el.style.setProperty('--gvg-light-y',(py*100).toFixed(1)+'%');
+  };
+  document.addEventListener('pointermove',e=>{
+    if(e.pointerType!=='mouse')return;
+    const target=e.target&&e.target.closest?e.target:null;
+    const el=target&&!target.closest(controlSelector)?target.closest(selector):null;
+    if(!el){if(active){clear(active);active=null;}pending=null;return;}
+    if(active!==el){clear(active);active=el;active.classList.add('gvg-tilt-card','gvg-tilt-active');}
+    const r=el.getBoundingClientRect();
+    if(!r.width||!r.height)return;
+    pending={el,x:e.clientX-r.left,y:e.clientY-r.top,w:r.width,h:r.height};
+    if(!frame)frame=requestAnimationFrame(flush);
+  },{passive:true});
+  document.addEventListener('pointerout',e=>{
+    if(!active)return;
+    const left=e.target&&e.target.closest?e.target.closest(selector):null;
+    const next=e.relatedTarget&&e.relatedTarget.closest?e.relatedTarget.closest(selector):null;
+    if((left===active||active.contains(e.target))&&(!next||!active.contains(e.relatedTarget))){clear(active);active=null;pending=null;}
+  },{passive:true});
+  window.addEventListener('blur',()=>{clear(active);active=null;pending=null;});
+  if(motionQuery&&motionQuery.addEventListener)motionQuery.addEventListener('change',e=>{if(e.matches){clear(active);active=null;pending=null;}});
 })();
