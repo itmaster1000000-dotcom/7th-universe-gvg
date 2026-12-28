@@ -1836,3 +1836,6 @@ html body .btn:active:not(:disabled){transform:translateY(3px) scale(.98)}
 /* trophy at the top of every page */
 html body{background:linear-gradient(rgba(5,1,2,.55),#050102) top/100% 320px no-repeat,url("./gvg-trophy-v2.webp") center top 60px/100% auto no-repeat,#050102}
 @media(prefers-reduced-motion:reduce){html body *,html body *::before,html body *::after{animation:none!important}}
+
+/* v56.1 fix: preserve-3d on panels threw the fixed 3-dot menu off screen */
+html body .card,html body .admin-panel,html body .admin-section{transform-style:flat}
