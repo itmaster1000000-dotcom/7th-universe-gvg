@@ -1,4 +1,4 @@
-window.__GVG_SCRIPT_VERSION='52.0';
+window.__GVG_SCRIPT_VERSION='54.0';
 /*
   7TH UNIVERSE GVG — FINAL FRONTEND
   Uses two isolated Supabase Auth clients so the Admin browser session
@@ -5733,4 +5733,33 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
   },{passive:true});
   window.addEventListener('blur',()=>{clear(active);active=null;pending=null;});
   if(motionQuery&&motionQuery.addEventListener)motionQuery.addEventListener('change',e=>{if(e.matches){clear(active);active=null;pending=null;}});
+})();
+
+
+/* ========================================================================
+   v54.0 — low-cost pointer parallax for the crimson cyber arena environment.
+   This only updates two CSS variables on fine pointers; touch/reduced-motion
+   devices keep a static background and all existing interactions unchanged.
+   ======================================================================== */
+(function initGVGArenaParallax(){
+  const root=document.documentElement;
+  const fine=window.matchMedia&&window.matchMedia('(hover:hover) and (pointer:fine)');
+  const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)');
+  if((fine&&!fine.matches)||(reduce&&reduce.matches))return;
+  let raf=0,nextX=0,nextY=0;
+  const apply=()=>{
+    raf=0;
+    root.style.setProperty('--gvg-arena-parallax-x',nextX.toFixed(1)+'px');
+    root.style.setProperty('--gvg-arena-parallax-y',nextY.toFixed(1)+'px');
+  };
+  document.addEventListener('pointermove',e=>{
+    if(e.pointerType!=='mouse')return;
+    nextX=((e.clientX/Math.max(1,window.innerWidth))-.5)*-12;
+    nextY=((e.clientY/Math.max(1,window.innerHeight))-.5)*-8;
+    if(!raf)raf=requestAnimationFrame(apply);
+  },{passive:true});
+  const reset=()=>{nextX=0;nextY=0;if(!raf)raf=requestAnimationFrame(apply);};
+  document.addEventListener('pointerleave',reset,{passive:true});
+  window.addEventListener('blur',reset,{passive:true});
+  if(reduce&&reduce.addEventListener)reduce.addEventListener('change',e=>{if(e.matches){reset();}});
 })();
