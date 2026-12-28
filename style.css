@@ -6,7 +6,7 @@
    11 Hall of Fame  12 Admin  13 Modals/dialogs  14 Responsive
    NOTE: the performance guard below is intentional (no continuous CSS motion).
    ========================================================================== */
-:root{--gvg-css-version:'54.0'}
+:root{--gvg-css-version:'52.0'}
 
 /* 0. Performance guard: motion is interaction-driven; no perpetual animation loops.
       Transforms and short transitions are enabled for the 3D arena interaction layer. */
@@ -1776,217 +1776,62 @@ input:focus,select:focus,textarea:focus{transform:translateY(-1px)}
   .trophy-3d{will-change:auto}
 }
 
-/* ========================================================================
-   v54.0 — CRIMSON CYBER TROPHY ARENA THEME
-   Inspired by the supplied 3D arena reference: black and crimson metallic surfaces,
-   red spotlights, perspective floor geometry and a trophy-stage hero.
-   The image is used as a visual backdrop only; app data and workflows are intact.
-   ======================================================================== */
-:root{
-  --gvg-css-version:'54.0';
-  --ink-0:#050204;--ink-1:#0a0507;--ink-2:#10080b;--ink-3:#170b10;--ink-4:#1f1017;--ink-5:#2a1520;
-  --text-1:#fff5f6;--text-2:#d8bfc4;--text-3:#a88991;--text-4:#725c63;
-  --line:rgba(255,138,160,.13);--line-2:rgba(255,138,160,.24);
-  --line-red:rgba(255,77,106,.34);--line-gold:rgba(255,138,160,.34);
-  --arena-cyan:#ff304f;--arena-blue:#c8102e;--arena-violet:#7d0d20;--arena-magenta:#ff8aa0;
-  --arena-metal:linear-gradient(145deg,#fff0f2 0%,#b75b68 13%,#351018 32%,#0a0507 56%,#5a1b29 78%,#ffd0d7 100%);
-  --edge-light:inset 0 1px 0 rgba(255,220,222,.22);
-  --depth-shadow:0 24px 60px rgba(0,0,0,.72);
-}
-html{background:#050204}
-body{
-  position:relative;isolation:isolate;
-  background:
-    radial-gradient(ellipse 900px 540px at 50% 4%,rgba(190, 0, 9, .22),transparent 68%),
-    radial-gradient(ellipse 680px 460px at 0% 34%,rgba(255, 0, 12, .11),transparent 66%),
-    radial-gradient(ellipse 700px 520px at 100% 28%,rgba(255, 34, 45, .10),transparent 68%),
-    linear-gradient(180deg,#050204 0%,#100508 48%,#050204 100%);
-}
-/* Static laser rig and distant star lights; no expensive animation loop. */
-body::before{
-  content:"";position:fixed;inset:-24px;z-index:-2;pointer-events:none;
-  background:
-    radial-gradient(2px 2px at 8% 16%,rgba(255, 118, 125, .75) 0 55%,transparent 70%),
-    radial-gradient(1.5px 1.5px at 18% 34%,rgba(255, 255, 255, .68) 0 55%,transparent 70%),
-    radial-gradient(2px 2px at 76% 12%,rgba(255, 109, 116, .72) 0 55%,transparent 70%),
-    radial-gradient(1.5px 1.5px at 91% 38%,rgba(255, 255, 255, .58) 0 55%,transparent 70%),
-    radial-gradient(ellipse at 50% 20%,rgba(159, 29, 35, .22),transparent 52%),
-    linear-gradient(109deg,transparent 0 17.5%,rgba(255, 0, 12, .16) 17.8%,rgba(255, 0, 12, .035) 18.4%,transparent 18.9% 100%),
-    linear-gradient(71deg,transparent 0 80.5%,rgba(255, 35, 46, .15) 80.8%,rgba(255, 35, 46, .035) 81.4%,transparent 82% 100%),
-    linear-gradient(164deg,transparent 0 23%,rgba(255, 0, 12, .11) 23.2%,transparent 23.7% 100%),
-    linear-gradient(16deg,transparent 0 68%,rgba(255, 0, 12, .10) 68.2%,transparent 68.7% 100%);
-  transform:translate3d(var(--gvg-arena-parallax-x,0px),var(--gvg-arena-parallax-y,0px),0);
-  will-change:transform;
-}
-/* Perspective floor grid, like the luminous platform in the reference image. */
-body::after{
-  content:"";position:fixed;left:-28%;right:-28%;bottom:-38vh;height:66vh;z-index:-1;pointer-events:none;
-  background:
-    linear-gradient(180deg,rgba(28, 0, 1, 0) 0%,rgba(32, 0, 2, .12) 22%,rgba(22, 0, 1, .82) 100%),
-    repeating-linear-gradient(90deg,rgba(255, 45, 55, .30) 0 1px,transparent 1px 7.2%),
-    repeating-linear-gradient(0deg,rgba(255, 45, 55, .22) 0 1px,transparent 1px 11.5%),
-    radial-gradient(ellipse at 50% 0%,rgba(255, 0, 12, .25),transparent 58%);
-  transform:perspective(360px) rotateX(66deg);transform-origin:50% 0;
-  -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000000 18%,#000000 76%,transparent 100%);
-  mask-image:linear-gradient(180deg,transparent 0%,#000000 18%,#000000 76%,transparent 100%);
-  opacity:.42;
-}
-.topline{height:3px;background:linear-gradient(90deg,#6d050a,#ff1621 25%,#ff6d74 48%,#ff3f48 72%,#6d050a);box-shadow:0 0 18px rgba(255, 0, 12, .38)}
-body>header{
-  background:linear-gradient(180deg,rgba(38, 7, 8, .97),rgba(22, 3, 4, .94));
-  border-bottom:1px solid rgba(255, 53, 63, .25);
-  box-shadow:0 12px 38px rgba(0, 0, 0, .58),0 1px 0 rgba(255, 130, 136, .07) inset,0 0 24px rgba(255, 0, 12, .08);
-}
-.brand-logo{border-color:rgba(255, 53, 63, .65);box-shadow:0 0 0 3px rgba(255, 0, 12, .13),0 0 22px rgba(255, 0, 12, .22),0 8px 24px rgba(0, 0, 0, .68)}
-.brand-sub,.login-brand span{color:#ff747b}
-.brand-title{text-shadow:0 0 18px rgba(255, 53, 63, .22)}
-.footer{border-top-color:rgba(255, 53, 63, .2);color:#9a6366;background:linear-gradient(180deg,rgba(28, 4, 5, .18),rgba(18, 2, 3, .78))}
-.version-chip{border-color:rgba(255, 53, 63, .3);color:#ff8086}
-.version-chip::before{background:var(--arena-cyan);box-shadow:0 0 9px var(--arena-cyan)}
-a{color:#ff6169}
-a:hover{color:#ffd2d4}
-.kicker{color:#ff787e}
-.kicker::before{background:linear-gradient(90deg,var(--arena-cyan),var(--arena-violet),var(--arena-magenta))}
-.title{text-shadow:0 3px 0 rgba(0, 0, 0, .5),0 0 22px rgba(255, 0, 12, .19)}
-.card,.admin-panel{
-  border-color:rgba(240, 104, 110, .2);
-  background:linear-gradient(145deg,rgba(100, 30, 34, .43),rgba(37, 7, 8, .92) 42%,rgba(24, 3, 4, .97));
-  box-shadow:inset 0 1px 0 rgba(255, 214, 216, .09),0 18px 42px rgba(0, 0, 0, .56),0 0 24px rgba(255, 0, 12, .055);
-}
-.card::before,.admin-panel::before{background:linear-gradient(90deg,transparent,var(--arena-cyan) 22%,var(--arena-blue) 48%,var(--arena-magenta) 78%,transparent);opacity:.9}
-.admin-section{border-color:rgba(238, 77, 85, .18);background:linear-gradient(145deg,rgba(80, 19, 22, .52),rgba(31, 5, 6, .96));box-shadow:inset 0 1px 0 rgba(255, 214, 216, .07),0 18px 42px rgba(0, 0, 0, .52)}
-.admin-section::before{background:linear-gradient(90deg,var(--arena-cyan),var(--arena-violet),transparent)}
-.login-card{
-  border-color:rgba(255, 68, 77, .42);
-  background:linear-gradient(145deg,rgba(84, 22, 25, .93),rgba(34, 5, 6, .96) 48%,rgba(22, 3, 4, .98));
-  box-shadow:inset 0 1px 0 rgba(255, 220, 222, .18),0 2px 0 rgba(255, 255, 255, .025),0 30px 80px rgba(0, 0, 0, .76),0 0 48px rgba(255, 0, 12, .2),0 0 76px rgba(255, 41, 51, .08);
-}
-.login-card::before{background:linear-gradient(90deg,transparent,var(--arena-cyan),var(--arena-violet),var(--arena-magenta),transparent)}
-.login-brand img{border-color:rgba(255, 78, 86, .64);box-shadow:0 0 0 5px rgba(255, 0, 12, .12),0 16px 34px rgba(0, 0, 0, .7),0 0 28px rgba(255, 0, 12, .24)}
-.login-head .kicker{color:#ff9ca1}
-.login-head .title{color:#fff7f7;text-shadow:0 0 22px rgba(255, 0, 12, .38),0 3px 0 #2a0708}
-.login-head p{color:#e0b7b9}
-#public-landing{background:linear-gradient(180deg,rgba(20, 3, 4, .1),rgba(20, 3, 4, .36))}
-#public-landing::before{
-  inset:0;width:auto;height:auto;left:0;top:0;border:0;border-radius:0;transform:none;opacity:.88;
-  background-image:linear-gradient(180deg,rgba(20, 3, 4, .18) 0%,rgba(20, 3, 4, .38) 38%,rgba(20, 3, 4, .8) 100%),url("./gvg-cyber-arena.jpg");
-  background-position:center 36%;background-size:cover;background-repeat:no-repeat;
-  box-shadow:inset 0 -100px 120px rgba(20, 3, 4, .66),inset 0 0 80px rgba(40, 0, 2, .34);
-}
-#public-landing::after{
-  inset:35% -28% -14%;width:auto;height:auto;left:auto;top:auto;border-radius:50%;transform:perspective(440px) rotateX(66deg);
-  border:1px solid rgba(255, 60, 69, .4);
-  background:repeating-linear-gradient(90deg,rgba(255, 35, 46, .12) 0 1px,transparent 1px 6%),repeating-linear-gradient(0deg,rgba(255, 35, 46, .10) 0 1px,transparent 1px 8%),radial-gradient(ellipse at 50% 20%,rgba(255, 0, 12, .26),transparent 64%);
-  box-shadow:0 0 0 16px rgba(255, 0, 12, .025),0 0 0 34px rgba(255, 61, 70, .025),0 0 36px rgba(255, 0, 12, .16);
-}
-.landing-wrap{z-index:1}
-.guest-box{border-color:rgba(255, 77, 86, .23);background:rgba(32, 4, 5, .72)}
-.guest-toggle{color:#ff8c92}
-.btn-primary{
-  color:#1e0304;border-color:#ffb7ba;
-  background:linear-gradient(180deg,#ffb8bb 0%,#f8363f 24%,#cd0711 58%,#8b060c 100%);
-  box-shadow:inset 0 1px 0 rgba(255, 255, 255, .7),inset 0 -3px 0 rgba(62, 0, 3, .62),0 4px 0 #4b0307,0 10px 22px rgba(255, 0, 12, .32),0 0 20px rgba(255, 0, 12, .18);
-}
-.btn-primary:hover{background:linear-gradient(180deg,#ffe1e2,#ff5c64 28%,#d6111b 70%,#8b060c);border-color:#ffe1e2;color:#1e0001}
-.btn-primary:hover:not(:disabled){box-shadow:inset 0 1px 0 rgba(255, 255, 255, .78),0 5px 0 #4b0307,0 16px 30px rgba(255, 0, 12, .4),0 0 30px rgba(255, 0, 12, .24)}
-.btn-gold{background:linear-gradient(145deg,#ffbec1 0%,#f1686e 34%,#a9181f 68%,#ffa0a5 100%);border-color:#ffbbbe;color:#190001}
-.btn-ghost,.btn{border-color:rgba(240, 131, 136, .22)}
-.btn-ghost{background:linear-gradient(180deg,rgba(85, 25, 28, .78),rgba(37, 7, 8, .94));color:#ffd7d9}
-.btn-ghost:hover{background:linear-gradient(180deg,rgba(129, 33, 38, .8),rgba(52, 9, 11, .96));border-color:rgba(255, 53, 63, .55)}
-.btn-red{background:linear-gradient(180deg,rgba(106, 18, 22, .5),rgba(35, 7, 8, .85));border-color:rgba(255, 83, 91, .48);color:#ffadb1}
-.badge-blue{background:rgba(255, 0, 12, .11);border-color:rgba(255, 53, 63, .36);color:#ff8c92}
-.badge-blue::before{background:var(--arena-cyan);box-shadow:0 0 9px var(--arena-cyan)}
-.badge-gold,.badge-green{background:rgba(234, 105, 111, .1);border-color:rgba(234, 105, 111, .34)}
-.page-bar{border-color:rgba(255, 53, 63, .25);background:linear-gradient(145deg,rgba(92, 22, 26, .86),rgba(35, 5, 6, .95));box-shadow:inset 0 1px 0 rgba(255, 220, 222, .1),0 12px 26px rgba(0, 0, 0, .5),0 0 20px rgba(255, 0, 12, .07)}
-.dash-hero{
-  border-color:rgba(255, 73, 82, .42);
-  background:radial-gradient(ellipse at 50% -10%,rgba(255, 0, 12, .23),transparent 65%),radial-gradient(ellipse at 100% 100%,rgba(255, 45, 55, .19),transparent 66%),linear-gradient(145deg,#5b1519,#32090b 62%,#200506);
-  box-shadow:inset 0 1px 0 rgba(255, 226, 227, .2),0 26px 64px rgba(0, 0, 0, .7),0 0 36px rgba(255, 0, 12, .12);
-}
-.dash-hero .hub-logo{border-color:#ff8288;box-shadow:0 0 0 5px rgba(255, 0, 12, .22),0 0 32px rgba(255, 0, 12, .45),0 16px 34px rgba(0, 0, 0, .72),inset 0 2px 10px rgba(0, 0, 0, .7)}
-.dash-hero .hub-name{text-shadow:0 0 22px rgba(255, 0, 12, .58),0 3px 0 rgba(48, 1, 3, .96)}
-.hub-stat,.hof2-stats>div,.gn-stat,.hof-detail-record>div{border-color:rgba(247, 101, 108, .18);background:linear-gradient(145deg,rgba(106, 27, 31, .54),rgba(34, 4, 5, .88));}
-.dash-roster-list li,.pp-roster li{border-color:rgba(237, 99, 105, .18);background:linear-gradient(180deg,#4c1114,#2c0708)}
-.dash-roster-list .n,.pp-roster .n{background:linear-gradient(180deg,#ff7a80,#ba060f);color:#1f0304;box-shadow:0 0 14px rgba(255, 0, 12, .45)}
-.rank-table tbody tr.rk td{box-shadow:inset 0 1px 0 rgba(255, 205, 207, .12),0 4px 0 #110203,0 10px 18px rgba(0, 0, 0, .26)}
-.guild-profile-card{border-color:rgba(255, 96, 104, .22);background:linear-gradient(145deg,rgba(102, 27, 31, .74),rgba(35, 5, 6, .96))}
-.guild-profile-card:hover{box-shadow:inset 0 1px 0 rgba(255, 255, 255, .14),0 18px 32px rgba(0, 0, 0, .56),0 0 26px rgba(255, 0, 12, .22)}
-input,select,textarea{border-color:rgba(232, 104, 110, .24);background:linear-gradient(180deg,#260607,#190304);box-shadow:inset 0 2px 8px rgba(0, 0, 0, .38),0 1px 0 rgba(255, 210, 212, .035)}
-input:hover,select:hover,textarea:hover{border-color:rgba(255, 70, 79, .48)}
-input:focus,select:focus,textarea:focus{border-color:var(--arena-cyan);box-shadow:0 0 0 3px rgba(255, 0, 12, .16),0 0 20px rgba(255, 0, 12, .1),inset 0 2px 8px rgba(0, 0, 0, .4)}
-:focus-visible{outline-color:#ff767d}
-.hof2,.hof-main-card{
-  border-color:rgba(255, 70, 79, .56);
-  background:linear-gradient(180deg,rgba(22, 2, 3, .42),rgba(22, 2, 3, .9) 72%),url("./gvg-cyber-arena.jpg") center 32%/cover no-repeat,#260607;
-  box-shadow:0 28px 74px rgba(0, 0, 0, .76),0 0 40px rgba(255, 0, 12, .14),inset 0 1px 0 rgba(255, 225, 226, .22);
-}
-.hof2::before,.hof-main-card::before{background:linear-gradient(90deg,transparent,var(--arena-cyan),var(--arena-violet),var(--arena-magenta),transparent);height:2px}
-.hof2-hero{padding-top:28px;padding-bottom:22px;border-radius:18px;background:linear-gradient(180deg,rgba(22, 2, 3, .12),rgba(22, 2, 3, .42) 65%,rgba(22, 2, 3, .72));}
-.hof2-rays{background:radial-gradient(circle,rgba(255, 0, 12, .22),rgba(255, 56, 66, .08) 42%,transparent 68%)}
-.hof2-crest{color:#210304;background:linear-gradient(145deg,#fff2f3 0%,#ff686f 24%,#b1262c 55%,#ff9ba0 80%,#ffffff 100%);border:1px solid rgba(255, 238, 239, .9);box-shadow:0 0 0 6px rgba(255, 0, 12, .14),0 0 0 8px rgba(255, 79, 87, .2),0 0 46px rgba(255, 0, 12, .45),0 18px 42px rgba(0, 0, 0, .72)}
-.hof2-kicker,.hof2-stats span{color:#ff898f}
-.hof2-title{background:linear-gradient(100deg,#ffeff0,#ff6e75 34%,#ffa0a5 70%,#ff9da2);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none}
-.hof2-stats>div{border-color:rgba(255, 95, 103, .31);background:linear-gradient(145deg,rgba(78, 14, 17, .82),rgba(27, 3, 4, .92));box-shadow:inset 0 1px 0 rgba(255, 233, 234, .15),0 5px 0 rgba(0, 0, 0, .5),0 14px 26px rgba(0, 0, 0, .32),0 0 18px rgba(255, 0, 12, .08)}
-.hof2-stats b{color:#fff5f5;text-shadow:0 0 15px rgba(255, 0, 12, .35)}
-.hof-type-tab,.hof-year-tile,.hof-period-tile{border-color:rgba(246, 93, 100, .24);background:linear-gradient(180deg,#4f1417,#290607);color:#ffd9db}
-.hof-type-tab.active,.hof-year-tile.active,.hof-period-tile.active{border-color:#ff7a80;background:linear-gradient(180deg,#8d161c,#56060a);color:#ffffff;box-shadow:inset 0 1px 0 rgba(255, 255, 255, .4),0 4px 0 #220203,0 0 22px rgba(255, 0, 12, .24)}
-.hof-period-tile.has-award{border-color:rgba(255, 124, 130, .56);background:linear-gradient(145deg,rgba(255, 112, 119, .17),rgba(40, 5, 6, .88));box-shadow:inset 0 1px 0 rgba(255, 210, 212, .3),0 4px 0 #230708,0 0 18px rgba(255, 0, 12, .1)}
-.hof-detail-trophy-panel,.hof-detail-guild-panel,.hof-detail-award-panel{border-color:rgba(255, 77, 86, .34);background:linear-gradient(145deg,rgba(83, 15, 19, .65),rgba(29, 3, 4, .92));box-shadow:inset 0 1px 0 rgba(255, 221, 223, .12),0 14px 32px rgba(0, 0, 0, .48)}
-.hof-detail-trophy-glow{background:radial-gradient(circle,rgba(255, 0, 12, .27),rgba(255, 58, 67, .12) 44%,transparent 68%)}
-.hof-detail-trophy-ring{border-color:rgba(255, 66, 75, .44);box-shadow:0 0 20px rgba(255, 0, 12, .18),0 0 42px rgba(255, 58, 67, .12)}
-.hof-detail-floor{background:linear-gradient(90deg,transparent,var(--arena-cyan),var(--arena-violet),transparent);box-shadow:0 0 20px rgba(255, 0, 12, .58)}
-.hof-detail-kicker,.hof-detail-panel-kicker,.hof-detail-uid-label,.hof-detail-guild-tag{color:#ff8d92}
-.hof-detail-top h2,.hof-detail-award-panel h3{color:#ffe7e8}
-.hof-detail-avatar{border-color:#ff797f;box-shadow:0 0 0 5px rgba(255, 0, 12, .14),0 0 26px rgba(255, 0, 12, .22),0 14px 28px rgba(0, 0, 0, .62)}
-.hof-detail-data{border-color:rgba(240, 89, 96, .18);background:rgba(27, 2, 3, .5)}
-.pt-ring{box-shadow:0 0 14px rgba(255, 0, 12, .45)}
-.gn-hero,.rp-hero{border-color:rgba(255, 56, 66, .4);background:radial-gradient(120% 70% at 50% 0%,rgba(255, 0, 12, .2),transparent 62%),linear-gradient(180deg,#450f12,#210506);box-shadow:0 0 0 1px #000000,0 0 28px rgba(255, 0, 12, .18),inset 0 0 40px rgba(0, 0, 0, .62)}
-.gn-kicker,.gn-pickhead,.gn-range{color:#ff9196}
-.gn-h,.rp-h{ text-shadow:0 0 16px rgba(255, 0, 12, .64),0 2px 0 #000000 }
-.gn-arena,.rp-item{border-color:rgba(250, 88, 96, .2);background:linear-gradient(180deg,rgba(67, 11, 14, .78),rgba(27, 3, 4, .92))}
-.gn-tile{border-color:rgba(236, 101, 107, .26);background:linear-gradient(180deg,#521316,#2a0607)}
-.gn-tile.sel{border-color:#ff797f;background:linear-gradient(180deg,#88161b,#4b080c);box-shadow:0 0 18px rgba(255, 0, 12, .35)}
-.gn-fab-red{background:linear-gradient(180deg,#ff8389,#d02d35 60%,#78161b);box-shadow:0 0 14px rgba(255, 63, 72, .38),0 3px 0 #461013}
-.gn-fab-gold{background:linear-gradient(180deg,#ffe9ea,#f94049 55%,#b1060f);color:#220304;border-color:#ffbdc0;box-shadow:0 0 14px rgba(255, 0, 12, .4),0 3px 0 #5e0509}
-.side-drawer{background:linear-gradient(180deg,#390b0d,#180304 78%);border-right:1px solid rgba(255, 59, 68, .24);box-shadow:22px 0 60px rgba(0, 0, 0, .68),0 0 28px rgba(255, 0, 12, .08)}
-.drawer-head,.drawer-foot{border-color:rgba(255, 68, 77, .18);background:rgba(21, 1, 2, .45)}
-.drawer-item{border-color:rgba(232, 104, 110, .12);color:#ecb7ba}
-.drawer-item.active{border-color:#ff9a9f;color:#ffffff;background:linear-gradient(180deg,#ff636a 0%,#cb131c 42%,#7f060c 100%);text-shadow:0 1px 2px rgba(55, 0, 3, .7);box-shadow:inset 0 1px 0 rgba(255, 255, 255, .62),inset 0 -3px 0 rgba(44, 0, 2, .6),0 4px 0 #410205,0 10px 22px rgba(0, 0, 0, .52),0 0 22px rgba(255, 0, 12, .38)}
-.drawer-item.active .di-ico{background:linear-gradient(180deg,#ffeff0,#ff626a);color:#3b0205;border-color:#ffd7d9}
-.di-ico{background:linear-gradient(180deg,#64161a,#340a0c);border-color:rgba(246, 73, 82, .22);color:#ff8c92}
-.drawer-item.active .di-arrow{color:#ffffff}
-.admin-tabs,.member-tabs{border-color:rgba(243, 77, 85, .2);background:linear-gradient(180deg,#3b0d0f,#200405)}
-.admin-tab.active,.member-tab.active,.moderator-section-tab.active{background:linear-gradient(180deg,#f9444d,#b0060e);border-color:#ffb3b7;color:#210304;box-shadow:inset 0 1px 0 rgba(255, 255, 255, .62),0 4px 0 #4c0509,0 0 18px rgba(255, 0, 12, .24)}
-.admin-table th,.moderator-table th{color:#ff9297;border-bottom-color:rgba(248, 61, 70, .32)}
-.admin-table td,.moderator-table td{border-bottom-color:rgba(222, 99, 105, .12)}
-.admin-table-shell{border-color:rgba(241, 82, 90, .18);background:rgba(25, 2, 3, .45)}
-.modal,.app-dialog{border-color:rgba(255, 77, 86, .38);background:linear-gradient(145deg,#4e1316,#2d0708 45%,#1c0304);box-shadow:0 30px 100px rgba(0, 0, 0, .8),0 0 40px rgba(255, 0, 12, .16)}
-.modal-head{border-bottom-color:rgba(250, 82, 90, .18)}
-.close-btn{border-color:rgba(255, 77, 86, .34);background:linear-gradient(180deg,#601519,#310709);color:#ffd8da}
-.app-dialog-btn,.moderator-action-btn,.time-picker-ampm button{background:linear-gradient(180deg,#601519,#310709);border-color:rgba(251, 89, 97, .3);box-shadow:inset 0 1px 0 rgba(255, 255, 255, .2),inset 0 -2px 0 rgba(0, 0, 0, .45),0 4px 0 #150203,0 8px 16px rgba(0, 0, 0, .5)}
-.app-dialog-btn.primary,.time-picker-ampm button.active{background:linear-gradient(180deg,#ffa7ab 0%,#f52f39 42%,#b8060f 100%);border-color:#ffc6c9;color:#210304;text-shadow:none;box-shadow:inset 0 1px 0 rgba(255, 255, 255, .7),0 4px 0 #500307,0 9px 18px rgba(255, 0, 12, .26)}
-.status.info{background:rgba(255, 0, 12, .1);border-color:rgba(255, 53, 63, .3);color:#ffbdc0}
-.gvg-conn{border-color:rgba(255, 53, 63, .42);background:rgba(36, 4, 5, .97);color:#ffd8da}
-.gvg-conn button{border-color:var(--arena-cyan);background:rgba(255, 0, 12, .14);color:#ffd8da}
-/* The supplied 3D reference also restyles the first-load screen. */
-#gvg-splash{background:radial-gradient(ellipse at 50% 38%,#7c1318 0%,#4e080c 32%,#2b0809 66%,#130304 100%),#130304}
-#gvg-splash .sp-rays{background:repeating-conic-gradient(from 0deg,rgba(255, 70, 79, .08) 0 5deg,transparent 5deg 15deg)}
-#gvg-splash .sp-logo{box-shadow:0 0 0 3px rgba(255, 255, 255, .16),0 0 0 8px rgba(255, 0, 12, .42),0 0 38px rgba(255, 0, 12, .7),0 14px 38px rgba(0, 0, 0, .65)}
-#gvg-splash .sp-sub{color:#ffb8bb}
-#gvg-splash .sp-bar i{background:linear-gradient(90deg,#ff3842,#ff868c,#ff5c64)}
 
-@media(max-width:760px){
-  body::before{inset:-12px}
-  body::after{bottom:-42vh;height:58vh;opacity:.27}
-  #public-landing::before{background-position:center 30%;opacity:.74}
-  #public-landing::after{inset:42% -55% -10%}
-  .login-card{box-shadow:inset 0 1px 0 rgba(255, 220, 222, .15),0 22px 52px rgba(0, 0, 0, .76),0 0 28px rgba(255, 0, 12, .13)}
-  .hof2,.hof-main-card{background-position:center top}
-}
-@media(max-width:420px){
-  #public-landing::before{background-position:52% 28%}
-  .hof2-hero{padding-left:2px;padding-right:2px}
-  .hof2-stats{gap:6px}
-  .hof2-stats>div{padding:11px 4px}
-}
-@media(prefers-reduced-motion:reduce){body::before{transform:none!important;will-change:auto!important}}
+/* ===== v54 RED ARENA (trophy look). Static only: no loops, no blur.
+   Delete this whole block to get the old look back. ===== */
+:root{--neon-c:#ff4d63;--neon-m:#c8102e;--neon-b:#c8102e;
+  --neon-panel:linear-gradient(160deg,#2a0710 0%,#140308 55%,#050102 100%)}
+html body{background:radial-gradient(90% 45% at 0% 0%,rgba(200,16,46,.16),transparent 70%),
+  radial-gradient(90% 45% at 100% 0%,rgba(255,77,99,.16),transparent 70%),#050102}
+#public-landing::before{display:none}
+
+html body .card,html body .admin-section,html body .challenge-card,html body .guild-profile-card{
+  background:var(--neon-panel);border:1px solid rgba(255,77,99,.38);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 5px 0 #3a0410,0 16px 30px rgba(0,0,0,.55)}
+html body .challenge-card{border-color:#d9a92f} /* golden border stays */
+
+/* trophy banner on Login and Register */
+html body .login-card::before{all:unset;content:"";display:block;width:100%;aspect-ratio:630/360;
+  margin:0 0 14px;border-radius:14px;background:url("./gvg-trophy-v2.webp") center/cover no-repeat;
+  border:1px solid var(--neon-c);box-sizing:border-box;
+  box-shadow:0 6px 0 #3a0410,0 0 24px rgba(200,16,46,.35)}
+
+/* 3D neon buttons */
+html body .btn-primary{background:linear-gradient(180deg,#ff6b7d 0%,var(--neon-b) 45%,#6b0a1c 100%);
+  border-color:var(--neon-c);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 5px 0 #3a0410,0 10px 22px rgba(200,16,46,.35)}
+html body .btn-primary:active:not(:disabled){transform:translateY(4px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 1px 0 #3a0410}
+
+html body header{border-bottom:1px solid var(--neon-c);box-shadow:0 4px 18px rgba(255,77,99,.22)}
+html body input:focus,html body select:focus,html body textarea:focus{border-color:var(--neon-c);
+  box-shadow:0 0 0 3px rgba(255,77,99,.25)}
+html body .side-drawer .drawer-item.active{border-color:var(--neon-c);
+  background:linear-gradient(90deg,rgba(200,16,46,.45),rgba(200,16,46,.25))}
+
+
+/* ===== v55 CHAMPION FRAMES + MOTION. Only transform/opacity animate. ===== */
+html body .guild-profile-card:has(.rank-chip.champ),html body .challenge-card,html body .result-slot{--tc:#ffd65a}
+html body :is(.guild-profile-card,.challenge-card,.result-slot)[data-rt="1"]{--tc:#e08a45}
+html body :is(.guild-profile-card,.challenge-card,.result-slot)[data-rt="2"]{--tc:#dfe6ee}
+html body :is(.guild-profile-card,.challenge-card,.result-slot)[data-rt="3"]{--tc:#ffd65a}
+html body :is(.guild-profile-card,.challenge-card,.result-slot)[data-rt="4"]{--tc:#8ff0e4}
+html body :is(.guild-profile-card,.challenge-card,.result-slot)[data-rt="5"]{--tc:#7cc8ff}
+html body :is(.guild-profile-card:has(.rank-chip.champ),.guild-profile-card:is([data-rt="1"],[data-rt="2"],[data-rt="3"],[data-rt="4"],[data-rt="5"]),.challenge-card,.result-slot){
+  position:relative;border:2px solid var(--tc);border-radius:14px;
+  box-shadow:inset 0 0 18px color-mix(in srgb,var(--tc) 28%,transparent),0 5px 0 #3a0410,0 12px 24px rgba(0,0,0,.55);
+  animation:gvg-rise .45s ease-out backwards}
+html body :is(.guild-profile-card:has(.rank-chip.champ),.guild-profile-card:is([data-rt="1"],[data-rt="2"],[data-rt="3"],[data-rt="4"],[data-rt="5"]),.challenge-card,.result-slot)::after{
+  all:unset;content:"";position:absolute;inset:0;border-radius:12px;pointer-events:none;
+  box-shadow:inset 0 0 0 2px var(--tc),inset 0 0 22px var(--tc);opacity:0;
+  animation:gvg-pulse 2.8s ease-in-out infinite}
+/* higher rank pulses faster */
+html body [data-rt="4"]::after{animation-duration:2.2s!important}
+html body [data-rt="5"]::after{animation-duration:1.6s!important}
+html body .rank-chip.rc-crowned .rc-top{display:inline-flex;justify-content:center;animation:gvg-float 2.4s ease-in-out infinite}
+html body .login-card::before{animation:gvg-float 5s ease-in-out infinite}
+html body .btn:active:not(:disabled){transform:translateY(3px) scale(.98)}
+@keyframes gvg-pulse{50%{opacity:.55}}
+@keyframes gvg-float{50%{translate:0 -4px}}
+@keyframes gvg-rise{from{opacity:0;transform:perspective(700px) rotateX(10deg) translateY(14px)}}
+@media(prefers-reduced-motion:reduce){html body *,html body *::before,html body *::after{animation:none!important}}

@@ -42,7 +42,22 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Cinzel:wght@700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=54.0-crimson" />
+  <link rel="stylesheet" href="./style.css?v=55.0" />
+<link rel="preload" as="image" type="image/webp" href="gvg-trophy-v2.webp" />
+  <style id="gvg-splash-v2">
+    #gvg-splash{background:linear-gradient(180deg,#0a0204 0%,rgba(10,2,4,.6) 55%,rgba(10,2,4,0) 75%),url(gvg-trophy-v2.webp) center bottom/150% auto no-repeat,#0a0204 !important}
+    #gvg-splash>*{position:relative;translate:0 -10vh}
+    #gvg-splash .sp-rays{position:absolute;translate:none;opacity:.35}
+    #gvg-splash .sp-name,#gvg-splash .sp-sub{color:#fff;text-shadow:0 2px 6px #000,0 0 14px #c8102e}
+    #gvg-splash .sp-bar{position:relative;width:250px !important;height:22px !important;overflow:hidden;border:1px solid #ff4d63;border-radius:4px;background:#14020599 !important;box-shadow:0 0 14px #c8102e}
+    #gvg-splash .sp-bar i{display:none !important}
+    #gvg-splash .sp-bar::before{content:"";position:absolute;inset:3px;background:repeating-linear-gradient(90deg,#ff2b45 0 9px,transparent 9px 13px);transform-origin:left;animation:sp-ammo 1.4s steps(18) infinite}
+    #gvg-splash .sp-bar::after{content:"";position:absolute;top:6px;left:0;width:34px;height:8px;border-radius:2px 9px 9px 2px;background:linear-gradient(90deg,#8a5d10,#ffd65a 60%,#fff);box-shadow:-14px 0 14px 1px #ff8a00;animation:sp-shot .7s linear infinite}
+    #gvg-splash .sp-load{color:#fff;font:800 14px/1 'Barlow Condensed',sans-serif;letter-spacing:6px;animation:sp-blink .9s ease-in-out infinite}
+    @keyframes sp-ammo{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+    @keyframes sp-shot{from{transform:translateX(-50px)}to{transform:translateX(270px)}}
+    @keyframes sp-blink{50%{opacity:.35}}
+  </style>
 </head>
 <body>
   <div id="gvg-splash" role="presentation" aria-hidden="true">
@@ -51,6 +66,7 @@
     <div class="sp-name">7TH UNIVERSE</div>
     <div class="sp-sub">GUILD VS GUILD &bull; FAIR PLAY ARENA</div>
     <div class="sp-bar"><i></i></div>
+    <div class="sp-load">LOADING...</div>
   </div>
   <script>
   (function(){
@@ -682,7 +698,7 @@
 
   <div id="modal-backdrop" class="modal-backdrop"><div id="modal" class="modal"></div></div>
   <div id="password-recovery-backdrop" class="modal-backdrop"><div class="modal"><div class="modal-head"><div><div class="kicker">Account Recovery</div><h3>SET NEW PASSWORD</h3></div></div><form id="password-recovery-form"><label>NEW PASSWORD<input id="recovery-password" type="password" minlength="8" autocomplete="new-password" placeholder="Minimum 8 characters" required /></label><label style="margin-top:10px">CONFIRM PASSWORD<input id="recovery-password-confirm" type="password" minlength="8" autocomplete="new-password" placeholder="Repeat new password" required /></label><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:13px"><button class="btn btn-primary" type="submit">UPDATE PASSWORD</button></div><div id="recovery-status" class="status"></div></form></div></div>
-  <footer class="footer"><div class="container footer-inner"><span>7TH UNIVERSE • GUILD VS GUILD</span><span>RULES ARE EQUAL FOR ALL GUILDS</span><span class="version-chip">V54.0 • CRIMSON 3D ARENA</span></div></footer>
+  <footer class="footer"><div class="container footer-inner"><span>7TH UNIVERSE • GUILD VS GUILD</span><span>RULES ARE EQUAL FOR ALL GUILDS</span><span class="version-chip">V51.0 • SECURE &amp; FAST</span></div></footer>
 
   <script>
   /* V18.9: Standalone match-time picker. It does not depend on Supabase or the main app script. */
@@ -795,7 +811,7 @@
   <script>window.supabase&&window.supabase.createClient||document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');</script>
   <script>
 (function(){
-  window.__GVG_HTML_VERSION='54.0';
+  window.__GVG_HTML_VERSION='52.0';
   function show(msg){
     try{
       var d=document.getElementById('gvg-fatal');
@@ -821,7 +837,7 @@
   });
 })();
 </script>
-<script src="./script.js?v=54.0-crimson"></script>
+<script src="./script.js?v=55.0"></script>
   <div id="app-dialog-backdrop" class="app-dialog-backdrop" aria-hidden="true"><div id="app-dialog" class="app-dialog" role="dialog" aria-modal="true" aria-labelledby="app-dialog-title"></div></div>
 
 </body>

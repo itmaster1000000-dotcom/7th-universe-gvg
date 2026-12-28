@@ -1,4 +1,4 @@
-window.__GVG_SCRIPT_VERSION='54.0';
+window.__GVG_SCRIPT_VERSION='52.0';
 /*
   7TH UNIVERSE GVG — FINAL FRONTEND
   Uses two isolated Supabase Auth clients so the Admin browser session
@@ -1452,7 +1452,7 @@ function challengeCardHtml(c){
   if(mine) actions+=`<span class="ch-note">YOUR CHALLENGE &bull; GUILDS CONTACT YOU ON WHATSAPP</span>`;
   if(open) actions+=`<button class="btn btn-ghost btn-small" type="button" data-action="result-from-challenge" data-id="${escapeHtml(c.id)}">SUBMIT RESULT</button>`;
   else actions+=`<span class="ch-note">${status==='result_pending'?'RESULT UNDER ADMIN REVIEW':'RESULT COMPLETED'}</span>`;
-  return `<article class="challenge-card" data-state="${escapeHtml(status)}"${mine?' data-mine="1"':''}>
+  return `<article class="challenge-card" data-rt="${Number(guildBadgeInfo({guild_name:c.guild_name})?.rt)||0}" data-state="${escapeHtml(status)}"${mine?' data-mine="1"':''}>
     <header class="ch-top"><span class="ch-code">${escapeHtml(c.challenge_code||'CHALLENGE')}</span><span class="badge ${badgeCls}">${escapeHtml(challengeStatusLabel(status))}</span></header>
     <div class="ch-versus">
       <div class="ch-side"><small>CHALLENGER</small><strong>${escapeHtml(c.guild_name)}${groupIcon(c.guild_name)}</strong>${chTitle?`<div class="ch-title">${chTitle}</div>`:''}</div>
@@ -1845,7 +1845,7 @@ function renderLiveResults(){
   const title=$('result-day-title');
   if(title) title.innerHTML=`<b>${DAY_NAMES[state.resultDay]||''}</b><span>${dayRows.length} MATCH${dayRows.length===1?'':'ES'}${state.resultDay===today?' &bull; TODAY':''}</span>`;
   target.innerHTML=dayRows.length
-    ? dayRows.map(r=>`<div class="result-slot"><div class="result-teams"><div class="team win"><strong>${escapeHtml(r.winner_guild)}</strong><small>WIN</small></div><div class="vs">VS</div><div class="team loss"><strong>${escapeHtml(r.loser_guild)}</strong><small>DEFEAT</small></div></div><div class="score-line">SCORE &bull; ${escapeHtml(r.score)}${r.created_at?` &bull; ${escapeHtml(formatClock(r.created_at))}`:''}</div></div>`).join('')
+    ? dayRows.map(r=>`<div class="result-slot" data-rt="${Number(guildBadgeInfo({guild_name:r.winner_guild})?.rt)||0}"><div class="result-teams"><div class="team win"><strong>${escapeHtml(r.winner_guild)}</strong><small>WIN</small></div><div class="vs">VS</div><div class="team loss"><strong>${escapeHtml(r.loser_guild)}</strong><small>DEFEAT</small></div></div><div class="score-line">SCORE &bull; ${escapeHtml(r.score)}${r.created_at?` &bull; ${escapeHtml(formatClock(r.created_at))}`:''}</div></div>`).join('')
     : `<div class="empty">${state.resultDay>today?'This day has not started yet.':'No approved results for this day yet.'}</div>`;
 }
 
@@ -5733,33 +5733,4 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
   },{passive:true});
   window.addEventListener('blur',()=>{clear(active);active=null;pending=null;});
   if(motionQuery&&motionQuery.addEventListener)motionQuery.addEventListener('change',e=>{if(e.matches){clear(active);active=null;pending=null;}});
-})();
-
-
-/* ========================================================================
-   v54.0 — low-cost pointer parallax for the crimson cyber arena environment.
-   This only updates two CSS variables on fine pointers; touch/reduced-motion
-   devices keep a static background and all existing interactions unchanged.
-   ======================================================================== */
-(function initGVGArenaParallax(){
-  const root=document.documentElement;
-  const fine=window.matchMedia&&window.matchMedia('(hover:hover) and (pointer:fine)');
-  const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)');
-  if((fine&&!fine.matches)||(reduce&&reduce.matches))return;
-  let raf=0,nextX=0,nextY=0;
-  const apply=()=>{
-    raf=0;
-    root.style.setProperty('--gvg-arena-parallax-x',nextX.toFixed(1)+'px');
-    root.style.setProperty('--gvg-arena-parallax-y',nextY.toFixed(1)+'px');
-  };
-  document.addEventListener('pointermove',e=>{
-    if(e.pointerType!=='mouse')return;
-    nextX=((e.clientX/Math.max(1,window.innerWidth))-.5)*-12;
-    nextY=((e.clientY/Math.max(1,window.innerHeight))-.5)*-8;
-    if(!raf)raf=requestAnimationFrame(apply);
-  },{passive:true});
-  const reset=()=>{nextX=0;nextY=0;if(!raf)raf=requestAnimationFrame(apply);};
-  document.addEventListener('pointerleave',reset,{passive:true});
-  window.addEventListener('blur',reset,{passive:true});
-  if(reduce&&reduce.addEventListener)reduce.addEventListener('change',e=>{if(e.matches){reset();}});
 })();
