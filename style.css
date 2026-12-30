@@ -1839,3 +1839,29 @@ html body{background:linear-gradient(rgba(5,1,2,.55),#050102) top/100% 320px no-
 
 /* v56.1 fix: preserve-3d on panels threw the fixed 3-dot menu off screen */
 html body .card,html body .admin-panel,html body .admin-section{transform-style:flat}
+
+/* ===== v57 ===== */
+/* shine across rank titles */
+.gvg-fr:not(.champ) b{overflow:hidden}
+.gvg-fr:not(.champ) b::after{content:"";position:absolute;top:0;bottom:0;left:0;width:25%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.85),transparent);transform:translateX(-120%);animation:gvg-shine 2.4s ease-in-out infinite}
+/* dashboard frame */
+html body #my-guild-hub:has(>.gvg-fr){position:relative;overflow:hidden;border:2px solid var(--tc)}
+html body #my-guild-hub:has(>.champ){--tc:#ffd65a;box-shadow:inset 0 0 22px rgba(255,214,90,.45)}
+html body #my-guild-hub:has(>.gvg-fr:not(.champ)){padding-top:46px;padding-bottom:34px;box-shadow:inset 0 0 24px var(--tc)}
+/* Hall of Fame logos */
+html body .hof-period-tile .pt-ring{overflow:hidden;box-shadow:0 0 12px rgba(255,214,90,.55)}
+html body .hof-period-tile .pt-logo{width:100%;height:100%;object-fit:cover;border-radius:50%}
+/* settings start lower so the trophy shows */
+html body #member-section-settings .settings-stack{margin-top:210px}
+
+/* ===== v58 reports ===== */
+.rp-item summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-height:34px}
+.rp-item summary .rp-chip{margin-left:auto}
+.rp-new-dot,.rp-dot::after,body.rp-new #nav-menu::after{content:"";width:12px;height:12px;border-radius:50%;background:#ff1e36;box-shadow:0 0 10px #ff1e36;border:2px solid #fff}
+.rp-new-dot{display:inline-block}
+.rp-dot{position:relative}
+.rp-dot::after{position:absolute;top:8px;right:8px}
+.rp-reply{margin-top:10px;padding:10px;border:1px solid #2fbf71;border-radius:10px;white-space:pre-wrap;word-break:break-word}
+.rp-reply small{display:block;color:#5fe0a0;font-weight:800;margin-bottom:4px}
+.rp-msg{width:100%;margin-top:10px}
+body.rp-new #nav-menu{position:relative}body.rp-new #nav-menu::after{position:absolute;right:-4px;bottom:-4px}

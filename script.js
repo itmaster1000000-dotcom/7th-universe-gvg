@@ -3033,8 +3033,8 @@ async function loadHallOfFameYear(){
     periods=[...bySeason.entries()].sort((x,y)=>x[0]-y[0]).map(e=>e[1]);
   }
   const count=periods.length;
-  $('hof-period-grid').innerHTML=periods.map(n=>{const found=state.hofAwards.find(a=>Number(a.period_number)===n);return `<button class="hof-period-tile ${found?'has-award':'is-empty'} ${Number(state.hofPeriod)===n?'active':''}" type="button" data-action="hof-select-period" data-period="${n}"><span class="pt-ring">${found?'🏆':'🔒'}</span><b>${escapeHtml(hallPeriodLabel(state.hofMode,n,state.hofYear))}</b>${state.hofMode==='monthly'?`<em class="pt-month">${hofSeasonMonthName(hofSeasonOf(state.hofYear,n))}</em>`:''}<small>${found?escapeHtml(found.guild_name||'CHAMPION'):'AWAITING'}</small></button>`;}).join('');
-  if(!state.hofPeriod||state.hofPeriod>count)state.hofPeriod=1;renderHallSelectedAward();
+  $('hof-period-grid').innerHTML=periods.map(n=>{const found=state.hofAwards.find(a=>Number(a.period_number)===n);return `<button class="hof-period-tile ${found?'has-award':'is-empty'} ${Number(state.hofPeriod)===n?'active':''}" type="button" data-action="hof-select-period" data-period="${n}"><span class="pt-ring">${found?gvgHofIcon(found):'🔒'}</span><b>${escapeHtml(hallPeriodLabel(state.hofMode,n,state.hofYear))}</b>${state.hofMode==='monthly'?`<em class="pt-month">${hofSeasonMonthName(hofSeasonOf(state.hofYear,n))}</em>`:''}<small>${found?escapeHtml(found.guild_name||'CHAMPION'):'AWAITING'}</small></button>`;}).join('');
+  if(!state.hofPeriod||state.hofPeriod>count){state.hofPeriod=Math.max(1,...(state.hofAwards||[]).filter(a=>String(a.award_type)===String(state.hofMode)&&(!state.hofYear||Number(a.award_year||state.hofYear)===Number(state.hofYear))).map(a=>Number(a.period_number)||1));document.querySelector(`.hof-period-tile[data-period="${state.hofPeriod}"]`)?.classList.add('active');}renderHallSelectedAward();
 }
 function updateHofStats(){
   const list=(state.hofAwards||[]).filter(a=>String(a.award_type)===String(state.hofMode)&&Number(a.award_year)===Number(state.hofYear));
@@ -3095,7 +3095,7 @@ async function openHallOfFamePeriodDetails(){
   openModal(detailHtml,'hof-detail-modal');bindTrophy3D($('modal'));
 }
 
-async function changeHallType(type){if(!['weekly','monthly'].includes(type))return;state.hofMode=type;state.hofYear=null;state.hofPeriod=1;await loadHallOfFame();}
+async function changeHallType(type){if(!['weekly','monthly'].includes(type))return;state.hofMode=type;state.hofYear=null;state.hofPeriod=0;await loadHallOfFame();}
 function renderAdminHofAwards(){const target=$('admin-hof-awards-list');if(!target)return;const rows=(state.adminHofAwards||[]).sort((a,b)=>String(b.awarded_at).localeCompare(String(a.awarded_at)));target.innerHTML=rows.length?rows.slice(0,60).map(a=>`<div class="admin-hof-award-row"><div class="admin-hof-award-main"><strong>${escapeHtml(canonicalTrophyTitle(a))} — ${escapeHtml(a.guild_name)}</strong><small>${escapeHtml(String(a.award_year))} · ${escapeHtml(hallPeriodLabel(a.award_type,Number(a.period_number)))} · UID ${escapeHtml(a.guild_uid||'not added')}${customTrophyLabel(a)?' · '+escapeHtml(customTrophyLabel(a)):''}</small></div><button class="btn btn-red btn-small" type="button" data-action="admin-remove-hof-award" data-id="${escapeHtml(a.id)}">REMOVE</button></div>`).join(''):'<div class="empty">No official trophies have been awarded yet.</div>';}
 async function loadHofAdmin(){cacheClear('rpc:get_gvg_h');
   try{
@@ -3128,7 +3128,7 @@ document.addEventListener('toggle',(event)=>{
 
 document.addEventListener('click',async(e)=>{
   const actionEl=e.target.closest('[data-action]');
-  if(actionEl){const action=actionEl.dataset.action,id=actionEl.dataset.id;if(action==='result-from-challenge')return selectChallengeForResult(id);if(action==='close-modal')return closeModal();if(action==='link-go-login')return linkGoLogin();if(action==='link-go-register')return linkGoRegister();if(action==='guild-info'){const g=findGuild(id);if(g)adminGuildInfo(g);return;}if(action==='guild-edit'){const g=findGuild(id);if(g)adminGuildEdit(g);return;}if(action==='guild-remove')return removeGuild(id);if(action==='approve-leader')return setLeaderApproval(id,'approved');if(action==='reject-leader')return setLeaderApproval(id,'rejected');if(action==='remove-leader')return removeLeader(id,actionEl.dataset.guild||'');if(action==='reset-password')return resetLeaderPassword(actionEl.dataset.email||'');if(action==='approve-result')return approveResult(id);if(action==='reject-result')return rejectResult(id);if(action==='unban-identity')return unbanIdentity(actionEl.dataset.guild||'',actionEl.dataset.contact||'');if(action==='mod-approve-guild')return moderatorApproveGuild(actionEl.dataset.guild||'');if(action==='mod-remove-guild')return moderatorRemoveGuild(actionEl.dataset.guild||'');if(action==='mod-approve-result')return moderatorApproveResult(id);if(action==='mod-reject-result')return moderatorRejectResult(id);if(action==='open-public-guild-profile')return openPublicGuildProfile(actionEl.dataset.guild||'');if(action==='hof-select-year'){state.hofYear=Number(actionEl.dataset.year);state.hofPeriod=1;renderHofYearGrid(state.hofYears||[]);return loadHallOfFameYear();}if(action==='hof-select-period'){state.hofPeriod=Number(actionEl.dataset.period);renderHallSelectedAward();return openHallOfFamePeriodDetails();}if(action==='hof-open-details')return openHallOfFamePeriodDetails();if(action==='admin-remove-hof-award')return removeHofAward(id);if(action==='approve-guild-name-change')return reviewGuildNameChangeRequest(id,true);if(action==='reject-guild-name-change')return reviewGuildNameChangeRequest(id,false);}
+  if(actionEl){const action=actionEl.dataset.action,id=actionEl.dataset.id;if(action==='result-from-challenge')return selectChallengeForResult(id);if(action==='close-modal')return closeModal();if(action==='link-go-login')return linkGoLogin();if(action==='link-go-register')return linkGoRegister();if(action==='guild-info'){const g=findGuild(id);if(g)adminGuildInfo(g);return;}if(action==='guild-edit'){const g=findGuild(id);if(g)adminGuildEdit(g);return;}if(action==='guild-remove')return removeGuild(id);if(action==='approve-leader')return setLeaderApproval(id,'approved');if(action==='reject-leader')return setLeaderApproval(id,'rejected');if(action==='remove-leader')return removeLeader(id,actionEl.dataset.guild||'');if(action==='reset-password')return resetLeaderPassword(actionEl.dataset.email||'');if(action==='approve-result')return approveResult(id);if(action==='reject-result')return rejectResult(id);if(action==='unban-identity')return unbanIdentity(actionEl.dataset.guild||'',actionEl.dataset.contact||'');if(action==='mod-approve-guild')return moderatorApproveGuild(actionEl.dataset.guild||'');if(action==='mod-remove-guild')return moderatorRemoveGuild(actionEl.dataset.guild||'');if(action==='mod-approve-result')return moderatorApproveResult(id);if(action==='mod-reject-result')return moderatorRejectResult(id);if(action==='open-public-guild-profile')return openPublicGuildProfile(actionEl.dataset.guild||'');if(action==='hof-select-year'){state.hofYear=Number(actionEl.dataset.year);state.hofPeriod=0;renderHofYearGrid(state.hofYears||[]);return loadHallOfFameYear();}if(action==='hof-select-period'){state.hofPeriod=Number(actionEl.dataset.period);renderHallSelectedAward();return openHallOfFamePeriodDetails();}if(action==='hof-open-details')return openHallOfFamePeriodDetails();if(action==='admin-remove-hof-award')return removeHofAward(id);if(action==='approve-guild-name-change')return reviewGuildNameChangeRequest(id,true);if(action==='reject-guild-name-change')return reviewGuildNameChangeRequest(id,false);}
   const menuBtn=e.target.closest('[data-menu-button]');if(menuBtn){const id=menuBtn.dataset.menuButton;document.querySelectorAll('.dots-menu.open').forEach(x=>{if(x.id!==`menu-${id}`)x.classList.remove('open')});const mn=document.getElementById(`menu-${id}`);if(mn){mn.classList.toggle('open');if(mn.classList.contains('open'))placeDotsMenu(mn,menuBtn);}return;}document.querySelectorAll('.dots-menu.open').forEach(x=>x.classList.remove('open'));
 });
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-member-section]');if(b)openMemberSection(b.dataset.memberSection);});
@@ -4339,7 +4339,20 @@ async function loadDashboard(){
   if(window.gvgAnnLoad) window.gvgAnnLoad();
   await hub;
 }
+function gvgHofIcon(a){
+  const url=a.guild_logo_url||guildBadgeInfo({guild_name:a.guild_name})?.guild_logo_url;
+  return url?`<img class="pt-logo" src="${escapeHtml(url)}" alt="" loading="lazy" onerror="this.replaceWith('🏆')">`:'🏆';
+}
+function gvgDashFrame(){
+  const hub=document.getElementById('my-guild-hub'),name=state.guild?.guild_name;
+  if(!hub||!name)return;
+  const html=gvgFrame(name),old=hub.querySelector(':scope>.gvg-fr');
+  if((old?.outerHTML||'')===html)return;
+  old?.remove();hub.insertAdjacentHTML('afterbegin',html);
+}
 function renderDashboardExtras(){
+  gvgDashFrame();
+  if(!state.badgeByGuild?.size)Promise.resolve(loadChallengeTitles()).then(gvgDashFrame);
   try{syncHubIdentity();}catch{}
   const rec=$('dash-record'),tit=$('dash-titles'),bad=$('dash-badges');
   if(!rec||!tit||!bad) return;
@@ -5506,7 +5519,7 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
     if(q.length<2){hideSuggest();return;}
     const starts=[],inside=[];
     names.forEach(n=>{const k=n.toLowerCase();if(k.startsWith(q))starts.push(n);else if(k.includes(q))inside.push(n);});
-    const list=starts.concat(inside).slice(0,8);
+    const list=starts.slice(0,8);
     if(list.length===1&&list[0].toLowerCase()===q){hideSuggest();return;}   // already the full name
     box.innerHTML=list.length
       ?list.map(n=>{const i=n.toLowerCase().indexOf(q);
@@ -5516,18 +5529,35 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
     box.hidden=false;
   }
   function pickName(name){const inp=el('rp-target');if(inp){inp.value=name;}hideSuggest();}
+  const SEEN='gvg-report-seen';
+  const seen=()=>{try{return JSON.parse(localStorage.getItem(SEEN))||[];}catch{return [];}};
+  let inbox=[];
+  function dot(){
+    const s=seen(),on=inbox.some(r=>r.direction==='received'&&!s.includes(r.id));
+    document.querySelectorAll('[data-member-section="report"]').forEach(x=>x.classList.toggle('rp-dot',on));
+    document.body.classList.toggle('rp-new',on);
+  }
+  function markSeen(id){const s=seen();if(!s.includes(id)){s.push(id);try{localStorage.setItem(SEEN,JSON.stringify(s.slice(-100)));}catch{}}dot();}
   function mineHtml(r){
-    const done=r.status==='completed';
-    return `<div class="rp-item"><div class="rp-item-top"><b>AGAINST: ${escapeHtml(r.against)}</b><span class="rp-chip ${done?'done':'open'}">${done?'COMPLETED':'OPEN'}</span></div>`
-      +`<div class="rp-item-meta">${escapeHtml(formatDateTime(r.created_at))}</div><div class="rp-item-text">${escapeHtml(r.details)}</div></div>`;
+    const done=r.status==='completed',got=r.direction==='received',fresh=got&&!seen().includes(r.id);
+    return `<details class="rp-item" data-rp-id="${escapeHtml(r.id)}"><summary><b>${got?'FROM: '+escapeHtml(r.reporter):'AGAINST: '+escapeHtml(r.against)}</b>${fresh?'<i class="rp-new-dot"></i>':''}<span class="rp-chip ${done?'done':'open'}">${done?'REPORT COMPLETE':'OPEN'}</span></summary>`
+      +`<div class="rp-item-meta">${escapeHtml(formatDateTime(r.created_at))}</div><div class="rp-item-text">${escapeHtml(r.details)}</div>`
+      +(r.admin_message?`<div class="rp-reply"><small>ADMIN MESSAGE</small>${escapeHtml(r.admin_message)}</div>`:'')+`</details>`;
   }
   async function loadMine(){
-    const box=el('rp-list');if(!box)return;
+    const box=el('rp-list');
     try{
       const rows=await call(db,'get_my_gvg_reports');
-      box.innerHTML=Array.isArray(rows)&&rows.length?rows.map(mineHtml).join(''):'<div class="empty">You have not sent any report yet.</div>';
-    }catch(error){box.innerHTML=`<div class="empty">${escapeHtml(humanizeError(error))}</div>`;}
+      inbox=Array.isArray(rows)?rows:[];dot();
+      if(!box)return;
+      const open=[...box.querySelectorAll('details[open]')].map(d=>d.dataset.rpId);
+      box.innerHTML=inbox.length?inbox.map(mineHtml).join(''):'<div class="empty">No reports this week.</div>';
+      open.forEach(id=>box.querySelector(`details[data-rp-id="${id}"]`)?.setAttribute('open',''));
+    }catch(error){if(box)box.innerHTML=`<div class="empty">${escapeHtml(humanizeError(error))}</div>`;}
   }
+  const poll=()=>{if(state.guild?.guild_name&&!state.guest&&!document.hidden)loadMine();};
+  setTimeout(poll,5000);setInterval(poll,90000);
+  document.addEventListener('toggle',e=>{const d=e.target;if(d.open&&d.dataset&&d.dataset.rpId){d.querySelector('.rp-new-dot')?.remove();markSeen(d.dataset.rpId);}},true);
   async function submit(e){
     e.preventDefault();
     if(busy)return;
@@ -5535,31 +5565,20 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
     const target=(el('rp-target').value||'').trim().replace(/\s+/g,' ');
     const contact=(el('rp-contact').value||'').trim();
     const details=(el('rp-details').value||'').trim();
-    const file=el('rp-proof').files&&el('rp-proof').files[0];
     if(!target)return showStatus('rp-status','error','Choose the guild you are reporting.');
     if(names.length&&!names.some(n=>normalizeGuild(n)===normalizeGuild(target)))return showStatus('rp-status','error','Pick the guild name from the suggestions (type 2 letters and tap the name).');
     if(!/^[0-9+\-\s]{10,20}$/.test(contact))return showStatus('rp-status','error','Enter a valid WhatsApp number.');
     if(details.length<10)return showStatus('rp-status','error','Write at least 10 characters about the problem.');
-    if(!file)return showStatus('rp-status','error','Add one screenshot as proof.');
-    if(!/^image\/(jpeg|png|webp)$/i.test(file.type))return showStatus('rp-status','error','The proof must be a JPG, PNG or WEBP image.');
     const sure=await appConfirm(`Send this report against ${target}?\n\nUntil the Admin completes it, no result between your guild and ${target} can be approved.`,{title:'Send report',confirmText:'SEND REPORT'});
     if(!sure)return;
     busy=true;setBusy('rp-form',true,'SENDING');
-    let path='';
     try{
-      showStatus('rp-status','info','Uploading the screenshot...');
-      const image=await compressImageForStorage(file,{maxDimension:1400,targetBytes:700*1024,qualities:[0.82,0.74,0.66]});
-      path=`${state.user.id}/${crypto.randomUUID()}.${getUploadImageExtension(image)}`;
-      const up=await db.storage.from(BUCKET).upload(path,image,{upsert:false,contentType:image.type||file.type,cacheControl:'3600'});
-      if(up.error)throw up.error;
-      await call(db,'submit_gvg_report',{p_reported_guild:target,p_contact:contact,p_details:details,p_proof_path:path});
-      path='';
+      await call(db,'submit_gvg_report',{p_reported_guild:target,p_contact:contact,p_details:details});
       el('rp-form').reset();fillForm();count();hideSuggest();
       showStatus('rp-status','ok','Report sent. The Admin will check it.');
       tone('sentResult');
       loadMine();
     }catch(error){
-      if(path){try{await db.storage.from(BUCKET).remove([path]);}catch{}}   // never leave an unused screenshot behind
       showStatus('rp-status','error',humanizeError(error));
       tone('error');
     }finally{busy=false;setBusy('rp-form',false,'SUBMIT REPORT');}
@@ -5576,7 +5595,8 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
       +`<div class="rp-pair"><span><small>REPORTER</small><b>${escapeHtml(r.reporter_guild)}</b></span><span class="rp-vs">VS</span><span><small>REPORTED</small><b>${escapeHtml(r.reported_guild)}</b></span></div>`
       +`<div class="rp-item-meta">WhatsApp: ${num?`<a href="https://wa.me/${num}" target="_blank" rel="noopener">+${num}</a>`:'-'}</div>`
       +`<div class="rp-item-text">${escapeHtml(r.details)}</div>`
-      +(open?`<div class="rp-actions"><button class="btn btn-ghost btn-small" type="button" data-rp-view="${id}">VIEW SCREENSHOT</button><button class="btn btn-green btn-small" type="button" data-rp-complete="${id}">&#10003; COMPLETE</button></div><div class="rp-proof" id="rp-proof-${id}"></div>`:'<div class="rp-item-meta">Screenshot deleted.</div>')
+      +(open?`<textarea class="rp-msg" id="rp-msg-${id}" maxlength="500" rows="3" placeholder="Message to the reporter (optional)"></textarea><div class="rp-actions"><button class="btn btn-green btn-small" type="button" data-rp-complete="${id}">&#10003; REPORT COMPLETE</button></div>`
+        :(r.admin_message?`<div class="rp-reply"><small>YOUR MESSAGE</small>${escapeHtml(r.admin_message)}</div>`:''))
       +`</div>`;
   }
   function badge(n){
@@ -5593,33 +5613,16 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
       box.innerHTML=rows.length?rows.map(cardHtml).join(''):'<div class="empty">No reports.</div>';
     }catch(error){box.innerHTML=`<div class="empty">${escapeHtml(humanizeError(error))}</div>`;}
   }
-  async function viewProof(id){
-    const r=rows.find(x=>String(x.id)===String(id)),box=el('rp-proof-'+id);
-    if(!r||!box||!r.proof_path)return;
-    if(box.dataset.open==='1'){box.innerHTML='';box.dataset.open='';return;}
-    box.innerHTML='<div class="empty">Opening...</div>';
-    try{
-      const {data,error}=await adminDb.storage.from(BUCKET).createSignedUrl(r.proof_path,300);
-      if(error||!data||!data.signedUrl)throw error||new Error('The screenshot was not found.');
-      box.innerHTML=`<a href="${escapeHtml(data.signedUrl)}" target="_blank" rel="noopener"><img class="rp-img" alt="Report proof" src="${escapeHtml(data.signedUrl)}" /></a>`;
-      box.dataset.open='1';
-    }catch(error){box.innerHTML=`<div class="empty">${escapeHtml(humanizeError(error))}</div>`;}
-  }
   async function complete(id){
     const r=rows.find(x=>String(x.id)===String(id));if(!r)return;
-    const ok=await appConfirm(`Complete this report?\n\n${r.reporter_guild}  vs  ${r.reported_guild}\n\nThe screenshot is deleted for good and the results between these two guilds can be approved again.`,{title:'Complete report',confirmText:'YES, COMPLETE'});
+    const msg=(el('rp-msg-'+id)?.value||'').trim();
+    const ok=await appConfirm(`Complete this report?\n\n${r.reporter_guild}  vs  ${r.reported_guild}`,{title:'Complete report',confirmText:'YES, COMPLETE'});
     if(!ok)return;
     clearStatus('admin-reports-status');
     try{
-      if(r.proof_path){
-        const rm=await adminDb.storage.from(BUCKET).remove([r.proof_path]);
-        if(rm.error)throw rm.error;
-        const chk=await adminDb.storage.from(BUCKET).createSignedUrl(r.proof_path,10);   // still there? then the delete was refused
-        if(!chk.error&&chk.data&&chk.data.signedUrl)throw new Error('The screenshot could not be deleted. Run gvg_v55_reports.sql again (storage policies) and retry.');
-      }
-      await call(adminDb,'admin_complete_gvg_report',{p_id:id});
+      await call(adminDb,'admin_complete_gvg_report',{p_id:id,p_message:msg});
       if(window.gvgReportPairsReset)window.gvgReportPairsReset();
-      showStatus('admin-reports-status','ok','Report completed. The screenshot was deleted.');
+      showStatus('admin-reports-status','ok','Report completed.');
       await loadAdmin();
     }catch(error){showStatus('admin-reports-status','error',humanizeError(error));}
   }
@@ -5683,7 +5686,6 @@ window.addEventListener('scroll',()=>{document.querySelectorAll('.dots-menu.open
   document.addEventListener('click',e=>{
     const t=e.target;if(!t||!t.closest)return;
     const sg=t.closest('.rp-sg');if(sg){pickName(sg.dataset.rpName);return;}
-    const v=t.closest('[data-rp-view]');if(v){viewProof(v.dataset.rpView);return;}
     const c=t.closest('[data-rp-complete]');if(c){complete(c.dataset.rpComplete);return;}
     if(t.closest('#admin-reports-refresh')){loadAdmin();}
   });

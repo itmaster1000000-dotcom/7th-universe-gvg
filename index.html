@@ -42,7 +42,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Cinzel:wght@700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=56.1" />
+  <link rel="stylesheet" href="./style.css?v=58.0" />
 <link rel="preload" as="image" type="image/webp" href="gvg-splash-v3.webp" />
   <style id="gvg-splash-v2">
     #gvg-splash{background:url(gvg-splash-v3.webp) center bottom/cover no-repeat,#0a0204 !important}
@@ -341,8 +341,6 @@
               <label>YOUR WHATSAPP NUMBER<input id="rp-contact" type="tel" inputmode="tel" maxlength="20" placeholder="03XXXXXXXXX" autocomplete="tel" /></label>
               <label>GUILD YOU ARE REPORTING<div class="rp-sugg-wrap"><input id="rp-target" type="text" maxlength="40" placeholder="Type 2 letters of the guild name" autocomplete="off" autocapitalize="characters" spellcheck="false" /><div id="rp-suggest" class="rp-suggest" role="listbox" hidden></div></div></label>
               <label>WHAT HAPPENED? <span id="rp-count" class="rp-count">0 / 500</span><textarea id="rp-details" rows="5" maxlength="500" placeholder="Describe the problem clearly (10 to 500 characters)."></textarea></label>
-              <label>PROOF SCREENSHOT (1 IMAGE)<input id="rp-proof" type="file" accept="image/jpeg,image/png,image/webp" /></label>
-              <div class="hint">JPG, PNG or WEBP. The screenshot is deleted for good when the Admin completes the report.</div>
               <button class="btn btn-red" type="submit">SUBMIT REPORT</button>
               <div id="rp-status" class="status"></div>
             </form>
@@ -599,7 +597,7 @@
 
             <div id="admin-section-ban" class="admin-panel-view"><section class="admin-section"><div class="admin-section-head"><div><div class="kicker">Enforcement</div><h3>BAN GUILD</h3><div class="subtle">Permanent or timed ban by guild name. The ban covers both leaders of the guild.</div></div><span class="badge badge-red">BAN CONTROL</span></div><div class="admin-panel"><form id="ban-form" novalidate><div class="field-grid"><label class="full">GUILD NAME<input id="ban-guild" type="text" maxlength="80" placeholder="Guild name" /></label><label class="full">BAN TYPE<select id="ban-mode"><option value="timed" selected>Timed (choose days and hours)</option><option value="permanent">Permanent</option></select></label><label id="ban-days-wrap">DAYS<input id="ban-days" type="number" inputmode="numeric" min="0" max="365" step="1" placeholder="0" /></label><label id="ban-hours-wrap">HOURS<input id="ban-hours" type="number" inputmode="numeric" min="0" max="23" step="1" placeholder="0" /></label><div id="ban-preview" class="subtle full" aria-live="polite"></div><label class="full">REASON<input id="ban-reason" type="text" maxlength="250" value="Rule violation" /></label></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:13px"><button class="btn btn-red" type="submit">BAN GUILD</button></div><div id="ban-status" class="status"></div></form><div class="divider"></div><div class="kicker">Active Ban Records</div><div id="ban-list" class="challenge-list" style="margin-top:9px"><div class="empty">Loading bans...</div></div></div></section></div>
             <div id="admin-section-rules" class="admin-panel-view" style="display:none"><section class="card"><div class="panel-head"><div><div class="kicker">Content</div><h3>RULES EDITOR</h3><div class="subtle">Change the three Rules buttons shown to every guild. Each line becomes one bullet. Start a line with NOTE: for a highlighted note. A phone number like +92 300 1234567 becomes a WhatsApp link.</div></div></div><div id="rules-editor"></div><div id="rules-editor-status" class="status"></div></section></div>
-            <div id="admin-section-reports" class="admin-panel-view"><section class="admin-section"><div class="admin-section-head"><div><div class="kicker">Fair Play</div><h3>GUILD REPORTS</h3><div class="subtle">While a report is open, results between the two guilds cannot be approved. COMPLETE deletes the screenshot for good and lifts the block.</div></div><span class="badge badge-gold">ADMIN ONLY</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button id="admin-reports-refresh" class="btn btn-ghost btn-small" type="button">REFRESH REPORTS</button></div><div id="admin-reports-status" class="status"></div><div id="admin-reports-list" class="rp-list"><div class="empty">Loading reports...</div></div></section></div>
+            <div id="admin-section-reports" class="admin-panel-view"><section class="admin-section"><div class="admin-section-head"><div><div class="kicker">Fair Play</div><h3>GUILD REPORTS</h3><div class="subtle">Read each report, write a message if you like, then press Report Complete.</div></div><span class="badge badge-gold">ADMIN ONLY</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button id="admin-reports-refresh" class="btn btn-ghost btn-small" type="button">REFRESH REPORTS</button></div><div id="admin-reports-status" class="status"></div><div id="admin-reports-list" class="rp-list"><div class="empty">Loading reports...</div></div></section></div>
             <div id="admin-section-trophies" class="admin-panel-view">
               <section class="admin-section">
                 <div class="admin-section-head"><div><div class="kicker">Official Champion Awards</div><h3>HALL OF FAME CONTROL</h3><div class="subtle">Only Admin can award or remove official weekly/monthly trophies. Changing these records does not alter weekly ranking points.</div></div><span class="badge badge-gold">ADMIN ONLY</span></div>
@@ -837,7 +835,7 @@
   });
 })();
 </script>
-<script src="./script.js?v=56.0"></script>
+<script src="./script.js?v=58.0"></script>
   <div id="app-dialog-backdrop" class="app-dialog-backdrop" aria-hidden="true"><div id="app-dialog" class="app-dialog" role="dialog" aria-modal="true" aria-labelledby="app-dialog-title"></div></div>
 
 </body>
